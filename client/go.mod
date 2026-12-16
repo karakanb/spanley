@@ -1,4 +1,4 @@
-module github.com/tracey-hq/tracey/client
+module github.com/karakanb/tracey/client
 
 go 1.24
 

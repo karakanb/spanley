@@ -97,11 +97,12 @@ func TestMDMEnrollmentAndIncrementalIdempotentIngestion(t *testing.T) {
 		t.Fatalf("expected device token and id, got %+v", enrolled)
 	}
 
-	// Verify device auto-linked to matching user.
+	// The reported email is metadata, not proof of ownership.
 	client.AssertDatabaseHas("devices", db.Values{
 		"id":              enrolled.DeviceID,
 		"organization_id": org.ID,
-		"user_id":         user.ID,
+		"user_id":         nil,
+		"git_email":       user.Email,
 	})
 
 	// Send first incremental trace batch.

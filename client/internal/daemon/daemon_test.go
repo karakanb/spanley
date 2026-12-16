@@ -16,9 +16,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/tracey-hq/tracey/client/internal/api"
-	"github.com/tracey-hq/tracey/client/internal/collectors"
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/tracey/client/internal/collectors"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 // fakeServer dedupes by event key like the real one and can fail or pause on demand.

@@ -37,6 +37,9 @@ coverage.out
 *.test
 
 .claude/
-**/.vitepress/cache/
-**/.vitepress/dist/
 *.tgz
+
+docs/.astro/
+*.dump
+tracey-env.yaml
+values-prod.yaml

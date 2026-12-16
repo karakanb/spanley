@@ -35,13 +35,13 @@ func New(env *config.Env, app *laravel.App) Services {
 	s3Disk := env.String("TRACEY_S3_DISK", "s3")
 	googleConfigured := env.String("GOOGLE_CLIENT_ID", "") != "" && env.String("GOOGLE_CLIENT_SECRET", "") != ""
 
-	devRate := env.Int("TRACEY_INGEST_RATE_PER_MIN", 600)
+	devRate := env.Int("TRACEY_INGEST_RATE_PER_MIN", 180)
 	if devRate <= 0 {
-		devRate = 600
+		devRate = 180
 	}
-	orgRate := env.Int("TRACEY_ORG_INGEST_RATE_PER_MIN", 6000)
+	orgRate := env.Int("TRACEY_ORG_INGEST_RATE_PER_MIN", 1800)
 	if orgRate <= 0 {
-		orgRate = 6000
+		orgRate = 1800
 	}
 
 	domains := map[string]int64{}

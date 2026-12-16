@@ -63,3 +63,15 @@ func TestEnrollmentRejectsRedirect(t *testing.T) {
 		t.Fatal("accepted redirect")
 	}
 }
+
+func TestTransportRequiresHTTPSOutsideLoopback(t *testing.T) {
+	for _, raw := range []string{"http://trace.example.org", "https://user@example.org", "http://localhost.example.org"} {
+		req, err := http.NewRequest(http.MethodGet, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if safeURL(req.URL) {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+}

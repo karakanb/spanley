@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tracey-hq/tracey/client/internal/collectors"
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/collectors"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 func TestReviewMissingReceipt(t *testing.T) {

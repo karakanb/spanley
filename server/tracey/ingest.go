@@ -459,6 +459,7 @@ func (in *sessionIngest) lockSession(
 	find := func() (models.TraceSession, error) {
 		return model.Query[models.TraceSession]().
 			WhereEq("organization_id", in.org.ID).
+			WhereEq("device_id", in.device.ID).
 			WhereEq("agent_type", sIn.AgentType).
 			WhereEq("external_session_id", sessionKey(sIn.ExternalSessionID)).
 			LockForUpdate().

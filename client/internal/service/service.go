@@ -2,10 +2,13 @@ package service
 
 import (
 	"fmt"
+	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 )
 
 func Install() (string, error) {
@@ -13,7 +16,10 @@ func Install() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	binPath, _ = filepath.EvalSymlinks(binPath)
+	binPath, err = filepath.EvalSymlinks(binPath)
+	if err != nil {
+		return "", err
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -30,6 +36,7 @@ func Install() (string, error) {
 			return "", err
 		}
 		plistPath := filepath.Join(plistDir, "dev.tracey.daemon.plist")
+		binPath, logDir = html.EscapeString(binPath), html.EscapeString(logDir)
 		plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -58,9 +65,10 @@ func Install() (string, error) {
 		if err := os.WriteFile(plistPath, []byte(plist), 0o644); err != nil {
 			return "", err
 		}
-		_ = exec.Command("launchctl", "unload", plistPath).Run()
-		if out, err := exec.Command("launchctl", "load", "-w", plistPath).CombinedOutput(); err != nil {
-			return plistPath, fmt.Errorf("wrote %s but launchctl load failed: %w (%s)", plistPath, err, string(out))
+		domain := fmt.Sprintf("gui/%d", os.Getuid())
+		_ = exec.Command("launchctl", "bootout", domain+"/dev.tracey.daemon").Run()
+		if out, err := exec.Command("launchctl", "bootstrap", domain, plistPath).CombinedOutput(); err != nil {
+			return plistPath, fmt.Errorf("wrote %s but launchctl bootstrap failed: %w (%s)", plistPath, err, string(out))
 		}
 		return plistPath, nil
 
@@ -70,6 +78,9 @@ func Install() (string, error) {
 			return "", err
 		}
 		unitPath := filepath.Join(unitDir, "tracey.service")
+		quote := func(path string) string {
+			return strconv.Quote(strings.NewReplacer("%", "%%", "$", "$$").Replace(path))
+		}
 		unit := fmt.Sprintf(`[Unit]
 Description=Tracey Coding Agent Trace Collector Daemon
 After=network-online.target
@@ -81,12 +92,15 @@ RestartSec=5
 
 [Install]
 WantedBy=default.target
-`, binPath, filepath.Join(logDir, "daemon.log"))
+`, quote(binPath), quote(filepath.Join(logDir, "daemon.log")))
 		if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil {
 			return "", err
 		}
-		_ = exec.Command("systemctl", "--user", "daemon-reload").Run()
-		_ = exec.Command("systemctl", "--user", "enable", "--now", "tracey.service").Run()
+		for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "tracey.service"}, {"--user", "restart", "tracey.service"}} {
+			if out, err := exec.Command("systemctl", args...).CombinedOutput(); err != nil {
+				return unitPath, fmt.Errorf("systemctl %v: %w (%s)", args, err, out)
+			}
+		}
 		return unitPath, nil
 
 	default:
@@ -102,7 +116,7 @@ func Uninstall() error {
 	switch runtime.GOOS {
 	case "darwin":
 		plistPath := filepath.Join(home, "Library", "LaunchAgents", "dev.tracey.daemon.plist")
-		_ = exec.Command("launchctl", "unload", "-w", plistPath).Run()
+		_ = exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/dev.tracey.daemon", os.Getuid())).Run()
 		return os.Remove(plistPath)
 	case "linux":
 		unitPath := filepath.Join(home, ".config", "systemd", "user", "tracey.service")

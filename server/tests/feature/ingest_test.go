@@ -299,3 +299,19 @@ func TestGzippedIngestBodiesAreAccepted(t *testing.T) {
 		PostBody("/api/v1/ingest/batch", "application/json", []byte("not gzip")).
 		AssertStatus(http.StatusBadRequest)
 }
+
+func TestTwoDevicesCannotOverwriteEachOthersEvents(t *testing.T) {
+	client, org, first := setupIngest(t)
+	second := client.Create(factories.Device, func(d *models.Device) { d.OrganizationID = org.ID })
+	s := exampleSession()
+	ingest(t, client, org, first, s)
+	s.Events[0].RawPayload = json.RawMessage(`{"text":"other machine"}`)
+	got := ingest(t, client, org, second, s)
+	if got.EventsUpdated != 0 || got.EventsInserted != 1 {
+		t.Fatalf("cross-device update: %+v", got)
+	}
+	client.AssertDatabaseCount("trace_sessions", 2)
+	if got = ingest(t, client, org, first, exampleSession()); got.EventsSkipped != 1 {
+		t.Errorf("original event changed: %+v", got)
+	}
+}

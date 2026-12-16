@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tracey-hq/tracey/client/internal/api"
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 type SourceInfo struct {

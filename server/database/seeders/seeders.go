@@ -21,6 +21,9 @@ var All = []laravel.Seeder{
 }
 
 func database(ctx context.Context) error {
+	if services.From(ctx).Production {
+		return fmt.Errorf("demo seeding is disabled outside local and testing environments")
+	}
 	// Idempotent check: skip if demo admin already exists.
 	if exists, _ := model.Query[models.User]().WhereEq("email", "admin@tracey.dev").Exists(ctx); exists {
 		return nil
@@ -38,8 +41,8 @@ func database(ctx context.Context) error {
 		Email:           "admin@tracey.dev",
 		EmailVerifiedAt: &now,
 		Password:        &pwHash,
-		IsSuperAdmin:    true,
-		LastActiveAt:    &now,
+
+		LastActiveAt: &now,
 	}
 	if err := model.Create(ctx, &admin); err != nil {
 		return err

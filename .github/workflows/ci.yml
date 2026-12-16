@@ -1,69 +1,93 @@
 name: CI
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   server:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
+          POSTGRES_PASSWORD: test
           POSTGRES_DB: tracey
-        ports:
-          - 5432:5432
+        ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: server
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27'
-          cache-dependency-path: server/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: server/package-lock.json
-      - name: Install frontend dependencies & build
-        working-directory: server
-        run: |
-          npm ci
-          npm run types:check
-          npm run check
-          npm test
-          npm run build
-      - name: Vet & test Laravel Go server
-        working-directory: server
-        env:
-          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/tracey?sslmode=disable
-          APP_KEY: base64:tUcrDLNuhjU9xljMRkTj6b/cdHNnshaiUKyxjbFFPXo=
-        run: |
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: server/go.mod, cache-dependency-path: server/go.sum }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci && npm audit --audit-level=high && npm run types:check && npm run check && npm test && npm run build
+      - run: |
+          export APP_KEY
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          go mod verify
           go vet ./...
-          go test -v ./...
-
+          go test -race -count=1 ./...
+          go build -o "$RUNNER_TEMP/tracey-server" .
+        env:
+          DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/tracey?sslmode=disable
   client:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.24'
-          cache-dependency-path: client/go.sum
-      - name: Vet, test, and cross-compile Tracey client
-        working-directory: client
-        run: |
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.27', cache-dependency-path: client/go.sum }
+      - run: |
+          cd client
+          go mod verify
           go vet ./...
-          go test -v ./...
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/tracey-darwin-arm64 ./cmd/tracey
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/tracey-linux-amd64 ./cmd/tracey
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/tracey-windows-amd64.exe ./cmd/tracey
+          go test -race -count=1 ./...
+          for tuple in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
+            GOOS="${tuple%/*}" GOARCH="${tuple#*/}" CGO_ENABLED=0 go build -o "$RUNNER_TEMP/tracey" ./cmd/tracey
+          done
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.18.4 }
+      - run: |
+          make chart-test
+          shellcheck server/public/install.sh deploy/mdm/*.sh scripts/*.sh
+          scripts/smoke-compose.sh
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: docs/package-lock.json }
+      - run: npm ci && npm audit --audit-level=high && npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documentation
+          path: docs/dist
+          if-no-files-found: error
+          retention-days: 7

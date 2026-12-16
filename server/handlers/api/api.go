@@ -228,20 +228,8 @@ func Enroll(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Auto-associate employee by git_email or os_username if they belong to this org.
-	var matchedUserID *int64
+	// Git email is self-reported metadata. Only browser approval proves account ownership.
 	gitEmail := strings.ToLower(strings.TrimSpace(in.GitEmail))
-	if gitEmail != "" {
-		if u, err := model.Query[models.User]().WhereEq("email", gitEmail).First(r); err == nil {
-			if isMem, _ := model.Query[models.OrganizationMember]().
-				WhereEq("organization_id", org.ID).
-				WhereEq("user_id", u.ID).
-				Exists(r); isMem {
-				matchedUserID = &u.ID
-			}
-		}
-	}
-
 	rawDevToken, devPrefix, devHash, err := tracey.GenerateToken(tracey.PrefixDeviceToken)
 	if err != nil {
 		return web.Fail(err)
@@ -275,8 +263,8 @@ func Enroll(r *web.Request) *web.Response {
 	remoteCfg := models.RemoteConfigFor(org.Settings.V)
 
 	dev := models.Device{
-		OrganizationID:    org.ID,
-		UserID:            matchedUserID,
+		OrganizationID: org.ID,
+
 		EnrollmentTokenID: &enr.ID,
 		Name:              name,
 		Hostname:          hostname,
@@ -318,12 +306,12 @@ func Enroll(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, matchedUserID, &dev.ID, "device.enrolled", "device", fmt.Sprintf("%d", dev.ID), map[string]any{
+	tracey.RecordAudit(r, org.ID, nil, &dev.ID, "device.enrolled", "device", fmt.Sprintf("%d", dev.ID), map[string]any{
 		"hostname":           dev.Hostname,
 		"enrollment_token":   enr.Name,
 		"os":                 dev.OS,
 		"arch":               dev.Arch,
-		"auto_linked_member": matchedUserID != nil,
+		"auto_linked_member": false,
 	}, ip)
 
 	applyAgentPolicy(&dev, &org)
@@ -598,6 +586,15 @@ func authenticateDevice(r *web.Request, requiredScope string) (*models.Device, *
 	dev, err := model.Query[models.Device]().WhereEq("token_hash", hash).First(r)
 	if err != nil {
 		return nil, nil, web.JSON(map[string]any{"error": "invalid device token"}).WithStatus(http.StatusUnauthorized)
+	}
+	if dev.UserID != nil {
+		member, err := model.Query[models.OrganizationMember]().WhereEq("user_id", *dev.UserID).WhereEq("organization_id", dev.OrganizationID).Exists(r)
+		if err != nil {
+			return nil, nil, web.Fail(err)
+		}
+		if !member {
+			return nil, nil, web.Abort(http.StatusForbidden)
+		}
 	}
 	if dev.Status == "revoked" {
 		return nil, nil, web.JSON(map[string]any{"error": "device token has been revoked"}).WithStatus(http.StatusForbidden)

@@ -410,7 +410,12 @@ func UpdateMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	_, err = db.Table("organization_members").WhereEq("id", target.ID).Update(r, db.Values{
+	// Add another owner before transferring responsibility. Never allow
+	// a stale form or a delegated admin to demote the current owner.
+	if target.Role == models.RoleOwner && form.Role != models.RoleOwner || form.Role == models.RoleOwner && actor.Role != models.RoleOwner {
+		return web.Abort(http.StatusForbidden)
+	}
+	_, err = db.Table("organization_members").WhereEq("id", target.ID).WhereEq("role", target.Role).Update(r, db.Values{
 		"role":       form.Role,
 		"department": nullIfEmpty(form.Department),
 		"title":      nullIfEmpty(form.Title),
@@ -445,6 +450,9 @@ func RemoveMember(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	if target.Role == models.RoleOwner {
+		return web.Abort(http.StatusForbidden)
+	}
 	if target.UserID == user.ID {
 		inertia.Flash(r, "error", "You cannot remove yourself from the organization.")
 		return web.Back()
@@ -460,7 +468,14 @@ func RemoveMember(r *web.Request) *web.Response {
 		if _, err := db.Exec(ctx, "delete from organization_invitations where organization_id=? and email=(select email from users where id=?) and accepted_at is null", org.ID, target.UserID); err != nil {
 			return err
 		}
-		return model.Delete(ctx, &target)
+		n, err := db.Table("organization_members").WhereEq("id", target.ID).WhereEq("role", target.Role).Delete(ctx)
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errors.New("membership changed during removal")
+		}
+		return nil
 	}); err != nil {
 		return web.Fail(err)
 	}

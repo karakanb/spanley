@@ -13,8 +13,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/tracey-hq/tracey/client/internal/api"
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 type OpenCodeCollector struct{}

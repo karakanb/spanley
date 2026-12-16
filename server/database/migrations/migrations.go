@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "2026_12_15_000004_add_cost_usd_to_trace_events", Run: addCostUSDToTraceEvents},
 	{Name: "2026_12_16_000001_add_tool_calls_and_daily_rollups", Run: addToolCallsAndDailyRollups},
 	{Name: "2026_12_16_000002_harden_trace_collection", Run: hardenTraceCollection},
+	{Name: "2026_12_17_000001_scope_sessions_to_device", Run: scopeSessionsToDevice},
 }

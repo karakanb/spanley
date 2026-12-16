@@ -228,17 +228,9 @@ export default function DevicesIndex({
                 : tokenForm.data.scopes.filter((s) => s !== sc),
         );
 
-    const sampleToken = createdToken || '<YOUR_ENROLLMENT_TOKEN>';
     const singleCmdLogin = `tracey login --server ${appUrl}`;
-    const oneLineEnroll = `curl -fsSL ${appUrl}/install.sh | sh -s -- --server ${appUrl} --enroll ${sampleToken}`;
-    const jamfScript = `#!/bin/bash
-# Enrollment script for Jamf Pro, Kandji, or Intune
-set -euo pipefail
-TRACEY_SERVER="${appUrl}"
-ENROLL_TOKEN="${sampleToken}"
-
-/usr/local/bin/tracey enroll --server "$TRACEY_SERVER" --token "$ENROLL_TOKEN"
-/usr/local/bin/tracey install-service`;
+    const oneLineEnroll = `tracey enroll --server ${appUrl} --token-stdin`;
+    const jamfScript = 'deploy/mdm/jamf-enroll.sh';
 
     return (
         <AppLayout
@@ -466,13 +458,13 @@ ENROLL_TOKEN="${sampleToken}"
                                             </Button>
                                         )}
                                     </Step>
-                                    <Step n={2} title="Install and enroll">
+                                    <Step n={2} title="Enroll a verified Tracey CLI binary">
                                         <CodeBlock code={oneLineEnroll} />
                                     </Step>
                                     <Step
                                         n={3}
                                         title="Or deploy as an MDM script"
-                                        description="Users are linked automatically by git email."
+                                        description="Pass the organization enrollment token through --token-stdin or TRACEY_ENROLL_TOKEN so secrets stay out of command-line arguments and shell logs."
                                     >
                                         <CodeBlock code={jamfScript} />
                                     </Step>

@@ -8,13 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 type RateLimitError struct {
@@ -36,11 +37,28 @@ type Client struct {
 	HTTP         *http.Client
 }
 
+func safeURL(u *url.URL) bool {
+	if u.User != nil || u.Hostname() == "" {
+		return false
+	}
+	return u.Scheme == "https" || (u.Scheme == "http" && (strings.EqualFold(u.Hostname(), "localhost") || net.ParseIP(u.Hostname()).IsLoopback()))
+}
+
+type secureTransport struct{}
+
+func (secureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !safeURL(r.URL) {
+		return nil, errors.New("Tracey requires HTTPS outside loopback")
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
 func NewClient(baseURL, token string) *Client {
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
 		Token:   token,
 		HTTP: &http.Client{
+			Transport:     secureTransport{},
 			Timeout:       45 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -179,7 +197,7 @@ func (c *Client) StartDeviceAuth(ctx context.Context, req DeviceAuthStartRequest
 	}
 	// This URL is handed to the OS browser launcher.
 	link, err := url.Parse(out.VerificationURIComplete)
-	if err != nil || (link.Scheme != "https" && link.Scheme != "http") || link.Hostname() == "" || link.User != nil {
+	if err != nil || !safeURL(link) {
 		return nil, errors.New("invalid verification URL")
 	}
 	return &out, nil

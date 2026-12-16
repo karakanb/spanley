@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/tracey-hq/tracey/client/internal/api"
-	"github.com/tracey-hq/tracey/client/internal/config"
-	"github.com/tracey-hq/tracey/client/internal/redact"
+	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/redact"
 )
 
 func All() []Collector {

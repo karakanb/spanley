@@ -1,17 +1,41 @@
 # Security Policy
 
+## Scope
+
+This policy covers the Tracey server (`server/`), the Go client CLI and daemon (`client/`), the Docker Compose deployment (`docker-compose.yml`), the Helm chart (`charts/tracey/`), and the release packaging and installer scripts (`scripts/`, `server/public/install.sh`).
+
 ## Reporting a Vulnerability
 
-Because Tracey collects coding agent session traces from developer workstations, we treat security vulnerabilities as highest priority.
+Do not open a public GitHub issue for security vulnerabilities.
 
-Please **do not** open a public GitHub issue for security vulnerabilities. Instead, report privately to the maintainers with:
-- A clear description of the vulnerability and reproduction steps.
-- Affected component (`server/`, `client/`, or deployment scripts).
-- Any suggested mitigation or patch.
+Once the repository is public and GitHub private vulnerability reporting is enabled, submit reports through the repository Security tab. Private vulnerability reporting might not be enabled immediately when the repository goes public. If the feature is unavailable, contact the repository maintainer through a private channel and include reproduction steps, affected component versions, and potential impact.
 
-## Security Architecture Highlights
+## Data Privacy and Access Boundaries
 
-- **Hashed Credentials**: All device tokens (`tracey_dev_...`) and enrollment tokens (`tracey_enr_...`) are stored as SHA-256 digests in PostgreSQL; plaintext tokens are shown once at issuance. A temporary encrypted device handoff is consumed atomically and expires with the device code.
-- **Least-Privilege Device Scopes**: Separate `ingest:write`, `config:read`, and `command:exec` scopes.
-- **Client-Side Secret Redaction**: Common API keys, bearer tokens, and private keys are masked locally before upload.
-- **Tenant isolation** uses workspace-scoped lookups and composite foreign keys for team assignments. Password signups close after initial setup. Domain enrollment requires explicit operator approval.
+- Agent traces may contain raw prompts, source code, tool output, file paths, and credentials.
+- Client-side secret masking is best effort and does not guarantee removal of every secret.
+- Workspace members can view all traces stored in that workspace. Teams function as organizational filters for viewing and organizing traces.
+
+## Operator Security Guidance
+
+### Secrets and Bootstrap
+
+Generate high-entropy values for `POSTGRES_PASSWORD`, `APP_KEY`, and `TRACEY_BOOTSTRAP_TOKEN` and store them in your secret manager. Tracey has no default production credentials and disables production seeding. After creating the first workspace owner at `/register`, remove `TRACEY_BOOTSTRAP_TOKEN` from the runtime environment and recreate the server, worker, and scheduler containers or pods. Signup stays closed after initial bootstrap.
+
+### Transport Security
+
+Terminate TLS at your reverse proxy or Kubernetes Ingress controller. DNS and TLS lifecycle management are operator controlled. Set `APP_URL` to your HTTPS origin and set `SESSION_SECURE_COOKIE=true` on remote deployments.
+
+The Tracey CLI enforces HTTPS for all non-loopback server URLs and rejects HTTP redirects so credentials and trace payloads are never forwarded across unexpected hosts.
+
+### Client Installation and Verification
+
+Verify client binaries before execution. After a public release is published, install from a trusted checkout with Cosign 3 installed using `sh server/public/install.sh --version 0.1.0` (example version). Never pipe `curl` output directly into `sh`.
+
+Release binaries are signed with Cosign 3 keyless bundles (`.sigstore.json`) for public `vX.Y.Z` tags. Client binaries do not include native Apple notarization or Windows Authenticode signatures. Prerelease rehearsal assets signed with `rehearsal.pub` are for testing only and must never be deployed to production.
+
+### Managed Enrollment and Device Identity
+
+When enrolling workstations with MDM or automation scripts, supply enrollment tokens through `--token-stdin` or the `TRACEY_ENROLL_TOKEN` environment variable so secrets stay out of command-line arguments and shell history.
+
+Device session identity is derived from the combination of organization, device, agent, and external session ID. Re-enrolling a workstation creates a new device identity and can split session history. The `git_email` field sent during MDM enrollment is stored as metadata only and does not link user accounts.

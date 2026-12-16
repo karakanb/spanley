@@ -1,31 +1,78 @@
 # Contributing to Tracey
 
-Thank you for contributing to Tracey! Both the **Laravel Go server** (`server/`) and the **Go client daemon** (`client/`) live in this monorepo.
+Contributions target the `main` branch through pull requests. Keep changes scoped, preserve backward compatibility for API and CLI flags, and run the quality gates below before opening a pull request.
 
-## Development Workflow
+## Local Toolchain
 
-1. Fork and clone the repository.
-2. Start PostgreSQL locally and create `tracey`:
-   ```bash
-   createdb tracey
-   ```
-3. Run the full test suite before and after changes:
-   ```bash
-   make test
-   ```
-4. Format Go and TypeScript code:
-   ```bash
-   cd server && gofmt -w . && npm run check:fix
-   cd ../client && gofmt -w .
-   ```
+Install the following runtimes before building or running tests locally.
 
-## Adding a New Coding Agent Collector
+- Go 1.24 or newer for `client/`
+- Go 1.27 for `server/`
+- Node 24 for frontend assets in `server/` and Astro Starlight documentation in `docs/`
+- PostgreSQL 16 with an isolated local development role that holds the `CREATEDB` privilege
+- Helm v3 for chart validation and packaging
 
-1. Add a collector implementing `collectors.Collector` under `client/internal/collectors/`.
-2. Register it in `client/internal/collectors/registry.go`.
-3. Add the agent type constant in `server/models/trace.go` (`AllAgentTypes`, `IsValidAgentType`) and visual badge styling in `server/resources/js/lib/utils.ts` (`AGENT_META`).
-4. Add incremental cursor unit tests in `client/internal/collectors/collectors_test.go`.
+## Configure the Development Environment
 
-## License
+Install server frontend dependencies and create `server/.env` from `server/.env.example`.
 
-By contributing to Tracey, you agree that your contributions will be licensed under the repository's Functional Source License (`LICENSE`).
+```bash
+(cd server && npm ci)
+cp server/.env.example server/.env
+```
+
+Set `APP_KEY` and `DATABASE_URL` in `server/.env` so they point to your local PostgreSQL 16 role. Production builds never seed default data or ship default credentials, so keep local test fixtures isolated to development and test environments.
+
+## Build and Run Locally
+
+Build the client binary (`bin/tracey`), server binary (`bin/tracey-server`), and compiled web assets (`server/public/build`) from the repository root.
+
+```bash
+make build
+```
+
+Run the server from inside `server/` so it resolves configuration and static assets relative to that directory.
+
+```bash
+cd server
+../bin/tracey-server migrate --force
+../bin/tracey-server serve --host 127.0.0.1 --port 8000
+```
+
+Preview the Astro Starlight documentation site locally with Node 24.
+
+```bash
+cd docs
+npm ci
+npm run dev
+```
+
+## Quality Gates
+
+Run the relevant checks from the repository root before submitting a pull request.
+
+```bash
+make test
+make docs-build
+make chart-test
+scripts/package.sh 0.1.0
+```
+
+- `make test` runs the server and client test suites against PostgreSQL 16 using `server/.env`.
+- `make docs-build` builds static documentation into `docs/dist` and runs link validation. The default `DOCS_BASE` is `/tracey`, and custom hosting can set `DOCS_BASE=/` alongside `DOCS_SITE`.
+- `make chart-test` lints and renders the Helm chart under `charts/tracey/`.
+- `scripts/package.sh 0.1.0` verifies cross-compilation of client binaries, Helm chart packaging into `dist/0.1.0/`, and `SHA256SUMS` generation.
+
+## Release Workflow Notes
+
+The release workflow in `.github/workflows/release.yml` runs CI before packaging and signing assets.
+
+- Private prerelease tags such as `v0.1.0-rc.1` generate an ephemeral signing key (`rehearsal.pub`) for rehearsal testing only and never publish to public Sigstore services.
+- Public stable tags `vX.Y.Z` pushed from `main` sign every client binary, the Helm chart `.tgz`, and `SHA256SUMS` with individual Cosign 3 keyless `.sigstore.json` bundles, verify each bundle before publishing the GitHub Release, and publish signed `linux/amd64` and `linux/arm64` images to `ghcr.io/karakanb/tracey`.
+
+## Pull Request Checklist
+
+1. Branch from `main` and keep commits focused on a single change.
+2. Update relevant pages under [docs/src/content/docs/](docs/src/content/docs/development.md) when changing CLI flags, environment variables, or deployment defaults.
+3. Confirm no secrets, local `.env` files, or rehearsal keys are committed.
+4. Verify Apache-2.0 headers and attribution requirements in [LICENSE](LICENSE) and [NOTICE](NOTICE) remain intact.

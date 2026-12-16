@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,11 +18,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/tracey-hq/tracey/client/internal/api"
-	"github.com/tracey-hq/tracey/client/internal/collectors"
-	"github.com/tracey-hq/tracey/client/internal/config"
-	"github.com/tracey-hq/tracey/client/internal/daemon"
-	"github.com/tracey-hq/tracey/client/internal/service"
+	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/tracey/client/internal/collectors"
+	"github.com/karakanb/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/daemon"
+	"github.com/karakanb/tracey/client/internal/service"
 )
 
 var Version = "0.1.0"
@@ -74,7 +75,7 @@ func printUsage() {
 
 Usage:
   tracey login   --server <url> [--scopes ...]   Authenticate via single-command OAuth Device Flow
-  tracey enroll  --server <url> --token <enr>    Zero-touch MDM enrollment for 500+ employee fleets
+  tracey enroll  --server <url> --token-stdin    Enroll a managed workstation using an organization enrollment token via --token-stdin or TRACEY_ENROLL_TOKEN
   tracey daemon                                  Run background trace collection & remote-control daemon
   tracey sync    [--agents ...] [--dry-run]      Run an immediate incremental sync pass
   tracey status                                  Show device credentials, org, and cursor status
@@ -175,12 +176,25 @@ func cmdLogin(args []string) error {
 func cmdEnroll(args []string) error {
 	fs := flag.NewFlagSet("enroll", flag.ExitOnError)
 	serverURL := fs.String("server", envOrDefault("TRACEY_SERVER", "http://localhost:8000"), "Tracey server URL")
-	token := fs.String("token", os.Getenv("TRACEY_ENROLL_TOKEN"), "Organization enrollment token (tracey_enr_...)")
+	stdin := fs.Bool("token-stdin", false, "Read the enrollment token from standard input")
+	token := fs.String("token", "", "Organization enrollment token (tracey_enr_...)")
 	name := fs.String("name", "", "Display name for this device (defaults to hostname)")
 	gitEmailFlag := fs.String("email", "", "Employee email override (defaults to git config user.email)")
 	cfgPath := fs.String("config", config.DefaultConfigPath(), "Config file path")
 	_ = fs.Parse(args)
 
+	if *stdin {
+		if *token != "" {
+			return errors.New("choose one enrollment token source")
+		}
+		scanner := bufio.NewScanner(os.Stdin)
+		if !scanner.Scan() {
+			return errors.New("could not read enrollment token")
+		}
+		*token = scanner.Text()
+	} else if *token == "" {
+		*token = os.Getenv("TRACEY_ENROLL_TOKEN")
+	}
 	if strings.TrimSpace(*token) == "" {
 		return fmt.Errorf("--token (or TRACEY_ENROLL_TOKEN) is required")
 	}

@@ -1,4 +1,4 @@
-.PHONY: help dev server-build client-build build migrate seed test lint release-client clean
+.PHONY: help dev server-build client-build build migrate seed test lint release-client clean docs-build docs-dev chart-test smoke
 
 SHELL := /bin/bash
 VERSION ?= 0.1.0
@@ -10,7 +10,7 @@ help:
 	@echo "  make test           - Run Go and frontend tests, type checks and lint"
 	@echo "  make migrate        - Run PostgreSQL migrations"
 	@echo "  make seed           - Seed demo organization, devices, and multi-agent traces"
-	@echo "  make release-client - Cross-compile client binary for macOS, Linux, and Windows"
+	@echo "  make release-client - Package client binaries and the Helm chart for VERSION"
 
 dev:
 	cd server && npm run dev
@@ -35,13 +35,20 @@ test:
 	cd client && go vet ./... && go test -v ./...
 
 release-client:
-	@mkdir -p dist
-	cd client && CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../dist/tracey-$(VERSION)-darwin-arm64 ./cmd/tracey
-	cd client && CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../dist/tracey-$(VERSION)-darwin-amd64 ./cmd/tracey
-	cd client && CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../dist/tracey-$(VERSION)-linux-amd64 ./cmd/tracey
-	cd client && CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../dist/tracey-$(VERSION)-linux-arm64 ./cmd/tracey
-	cd client && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../dist/tracey-$(VERSION)-windows-amd64.exe ./cmd/tracey
-	@ls -lh dist/
+	./scripts/package.sh $(VERSION)
+
+docs-build:
+	cd docs && npm ci && npm run build
+
+docs-dev:
+	cd docs && npm run dev
+
+chart-test:
+	helm lint --strict charts/tracey
+	helm template smoke charts/tracey --set ingress.enabled=true,ingress.tlsSecret=tracey-tls >/dev/null
+
+smoke:
+	./scripts/smoke-compose.sh
 
 clean:
 	rm -rf bin dist server/public/build

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tracey-hq/tracey/client/internal/config"
+	"github.com/karakanb/tracey/client/internal/config"
 )
 
 func TestIncompleteEnrollmentKeepsExistingCredentials(t *testing.T) {
