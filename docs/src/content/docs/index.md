@@ -3,7 +3,7 @@ title: Tracey Documentation
 description: Self-hosted trace collection and workspace visibility for coding agents.
 ---
 
-Tracey is an Apache-2.0 self-hosted platform for collecting, inspecting, and managing coding agent session traces across developer workstations. The source repository is `github.com/karakanb/tracey` on the `main` branch, and documentation publishes at `https://karakanb.github.io/tracey/` once GitHub Pages is enabled.
+Tracey collects, indexes, and serves coding agent traces from developer workstations across `claude_code`, `claude_cowork`, `antigravity`, `codex`, and `opencode` into a self-hosted PostgreSQL-backed server. Platform engineers deploy the server, worker, and scheduler with Docker Compose or Kubernetes while developers run a lightweight Go CLI and background daemon to sync session history under centralized policy controls.
 
 ## Why Run Tracey
 

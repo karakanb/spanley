@@ -60,7 +60,7 @@ curl -fsS https://tracey.example.com/api/v1/health
 
 ## External PostgreSQL and S3 Storage
 
-To use managed PostgreSQL 16, set `DATABASE_URL` with TLS enabled (for example `sslmode=require`). Optional read replicas can be configured through `DB_READ_HOSTS` with `DB_STICKY=true`.
+The standard `docker-compose.yml` stack provisions its own `postgres:16` container and ignores `DATABASE_URL`. To connect Tracey to an external managed PostgreSQL 16 database, run the server binary directly or deploy the Helm chart with `DATABASE_URL` configured for full TLS verification (`sslmode=verify-full`). Optional read replicas can be configured through `DB_READ_HOSTS` with `DB_STICKY=true`.
 
 To offload trace event payloads to AWS S3, Cloudflare R2, or MinIO, configure the S3 variables on the server, worker, and scheduler containers.
 
@@ -103,6 +103,6 @@ In **Settings**, save the corporate domain, default role, and toggles for auto-p
 
 Create scoped enrollment tokens in **Devices** with an expiration window and only the required scopes (`ingest:write`, `config:read`, `command:exec`). Roll out managed macOS fleets with `deploy/mdm/jamf-enroll.sh` and unmanaged Linux or contractor machines with `tracey login --server https://tracey.example.com`. MDM `git_email` is recorded as metadata only and does not link devices to user accounts. See [Workstation Clients](../clients/) for installation and daemon details.
 
-To offboard an employee, remove them from the organization in Tracey. Removal immediately revokes their devices (`403 Forbidden`) and records an organization removal so subsequent directory syncs do not re-enroll the user until a new invitation is accepted.
+To offboard an employee, remove the user from the organization in Tracey. Removal immediately revokes devices linked to that user through browser approval at `/device` (returning HTTP `403`) and records an organization removal so subsequent directory syncs skip re-enrolling the account until a new invitation is accepted.
 
-For backup procedures, audit trails, and security hardening, continue to [Operations](../operations/) and [Security](../security/).
+Headless and MDM-enrolled devices record `git_email` as metadata only and stay unlinked from user accounts, so removing a user leaves those devices active. During offboarding, separately revoke any MDM-enrolled devices and expire or revoke unused enrollment tokens in **Devices**, then continue to [Operations](../operations/) and [Security](../security/) for backup procedures, audit trails, and hardening.

@@ -21,16 +21,18 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**', 'tracey/pricing/models-dev.json'],
     },
-    plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: false,
-            detectTls: false,
-        }),
-        inertia(),
-        react(),
-        tailwindcss(),
-    ]),
+    plugins: process.env.VITEST
+        ? []
+        : lazyPlugins(() => [
+              laravel({
+                  input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                  refresh: false,
+                  detectTls: false,
+              }),
+              inertia(),
+              react(),
+              tailwindcss(),
+          ]),
     server: {
         host: 'localhost',
         watch: { ignored: ['**/storage/**'] },

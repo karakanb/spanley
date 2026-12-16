@@ -102,10 +102,10 @@ Confirm that `tracey sync` reports one synced session, `tracey status` reports a
 
 ## Clean Up
 
-Delete the temporary directory and tear down the local Docker Compose stack and volumes.
+Removing Docker Compose volumes permanently destroys the PostgreSQL database along with all stored traces, user accounts, and device registrations. Reserve volume-wiping resets strictly for disposable local evaluation environments.
 
 ```bash
-rm -rf "$DEMO_DIR"
+rm -r "${DEMO_DIR:?}"
 unset DEMO_DIR TRACEY_CONFIG TRACEY_STATE
 docker compose down -v
 ```

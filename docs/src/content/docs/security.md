@@ -13,7 +13,7 @@ Built-in masking is best effort. Tracey provides no guarantee of complete redact
 
 ## Workspace access and trust model
 
-Tracey defaults to single-organization self-hosted mode (`TRACEY_MULTI_TENANT=false`). Multi-tenant mode (`TRACEY_MULTI_TENANT=true`) separates data by organization.
+Tracey enforces organization-level data scoping in both single-organization and multi-tenant modes, while all organizations share the same server process, database, and operator trust boundary without process-level or operator-level tenancy isolation.
 
 Within a workspace, all members can view all traces in that workspace. Teams act as organizational filters and do not isolate trace visibility between workspace members.
 
@@ -35,7 +35,7 @@ Device tokens carry explicit scopes enforced on every API request.
 - `config:read` permits heartbeat polling and fetching remote configuration.
 - `command:exec` permits polling for and reporting remote device commands.
 
-Remote commands execute only when the device holds the `command:exec` scope and the organization remote configuration enables `AllowRemoteCommands`. Organization administrators can restrict permitted agents via `AllowedAgents` and can pause collection remotely.
+Newly enrolled devices default to collecting from supported local agents within the limits set by the organization remote configuration, where administrators can restrict `AllowedAgents`, toggle `AllowRemoteCommands`, and pause collection remotely (collection also pauses automatically if the intersection of device watched agents and organization allowed agents is empty). Devices holding the `command:exec` scope execute only the five allowlisted remote actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`). Commands are dispatched under an at-least-once five-minute delivery lease, so a slow action or transient network drop can cause a command to be delivered again after the lease expires, and the server records the first reported result while ignoring duplicate reports.
 
 ## Transport and container hardening
 

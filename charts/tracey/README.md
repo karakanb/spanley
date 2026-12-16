@@ -11,14 +11,15 @@ This chart deploys the Tracey `server`, `worker`, and `scheduler` workloads alon
 
 ## Install or Upgrade
 
-Create the secret in your target namespace before installing the chart.
+Store production environment variables in a mode `0600` file outside version control (such as `/secure/path/tracey.env`) containing `APP_KEY`, `TRACEY_BOOTSTRAP_TOKEN`, `DATABASE_URL` with `sslmode=verify-full`, `APP_URL`, `SESSION_SECURE_COOKIE=true`, and any OAuth, mail, or S3 credentials. Pre-create the Kubernetes Secret in the `default` namespace from that file so passwords never appear in shell history or Helm values files.
 
 ```bash
 kubectl create secret generic tracey-env \
-  --from-literal=APP_KEY="base64:$(openssl rand -base64 32)" \
-  --from-literal=DATABASE_URL="postgres://tracey:PASSWORD@postgres.example.internal:5432/tracey?sslmode=require" \
-  --from-literal=TRACEY_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
+  --namespace default \
+  --from-env-file=/secure/path/tracey.env
 ```
+
+Reference `tracey-env` in your Helm values (as documented in [Kubernetes Deployment](../../docs/src/content/docs/kubernetes.md)) so `server`, `worker`, `scheduler`, and the pre-upgrade migration job mount the same environment secret.
 
 Install from a local checkout or from a packaged release asset `.tgz`.
 

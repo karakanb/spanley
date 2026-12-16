@@ -51,9 +51,19 @@ If an S3 upload fails mid-batch, Tracey keeps the inline `raw_payload` in Postgr
 
 ## Tune ingestion rate limits
 
-Tracey enforces per-device and per-organization ingestion limits via `TRACEY_INGEST_RATE_PER_MIN` (default `180`) and `TRACEY_ORG_INGEST_RATE_PER_MIN` (default `1800`). Exceeding either limit returns HTTP `429` with `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining` headers.
+Tracey enforces per-device and per-organization ingestion limits via `TRACEY_INGEST_RATE_PER_MIN` (default `180`) and `TRACEY_ORG_INGEST_RATE_PER_MIN` (default `1800`). Exceeding either limit returns HTTP `429` with `Retry-After`, and `X-RateLimit-Limit` headers.
 
 Each server process allows two concurrent large-batch uploads. Additional large uploads receive HTTP `429` with `{"error":"busy"}` and `Retry-After: 5`.
+
+## Plan Upgrades and Schema Migrations
+
+Take a full PostgreSQL 16 backup before any version upgrade and verify that the dump restores cleanly into an isolated database.
+
+Schema changes that modify session identity, such as migrating from `org+agent+external` to `org+device+agent+external`, require a maintenance window so mixed versions of `server`, `worker`, and `scheduler` never access the database concurrently. Scale down or stop all application replicas, run the one-shot `migrate` step for the target version, and start `server`, `worker`, and `scheduler` together on the same release image or binary.
+
+For backward-compatible rolling upgrades, run the pre-upgrade migration job first, deploy the matching version across `server`, `worker`, and `scheduler`, and confirm `/up` and `/api/v1/health` return success before completing the rollout.
+
+If an upgrade or migration fails, stop the new `server`, `worker`, and `scheduler` instances, restore the pre-upgrade PostgreSQL 16 backup, and restart the previous release image or binary version.
 
 ## Diagnose common failures
 

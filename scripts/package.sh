@@ -12,5 +12,8 @@ for target in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64 windows-amd64; d
     go build -trimpath -buildvcs=false -ldflags="-s -w -X main.Version=$version" -o "$out/$asset" ./cmd/tracey)
 done
 helm package charts/tracey -d "$out" --version "$version" --app-version "$version"
+helm template verify "$out/tracey-$version.tgz" > "$out/rendered.yaml"
+grep -Fq "ghcr.io/karakanb/tracey:v$version\"" "$out/rendered.yaml"
+rm "$out/rendered.yaml"
 cp LICENSE NOTICE "$out"
 (cd "$out" && shasum -a 256 tracey-* LICENSE NOTICE > SHA256SUMS && shasum -a 256 -c SHA256SUMS)

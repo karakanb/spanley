@@ -23,7 +23,8 @@ Install frontend dependencies in `server/` and create `server/.env` from `server
 ```bash
 cd server
 npm ci
-cp .env.example .env
+cp -n .env.example .env
+cd ..
 ```
 
 Generate a development `APP_KEY` and set `DATABASE_URL` in `server/.env` to point at your local PostgreSQL 16 database.
@@ -45,11 +46,10 @@ To build only the client CLI binary, run `make client-build`.
 Run the compiled server binary from inside `server/` so it resolves local assets and `server/.env`. Apply migrations first.
 
 ```bash
-cd server
-../bin/tracey-server migrate
+(cd server && ../bin/tracey-server migrate)
 ```
 
-Start the server, queue worker, and scheduler in three separate terminals from `server/`.
+Start the server, queue worker, and scheduler in three separate terminals from the repository root.
 
 ```bash
 # Terminal 1

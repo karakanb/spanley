@@ -28,19 +28,15 @@ unset TRACEY_BOOTSTRAP_TOKEN
 docker compose up -d --no-build --force-recreate server worker scheduler
 ```
 
-## Collect Your First Trace
+## Inspect Local Sources and Dry-Run
 
-Build the client binary from the repository root with Go 1.24 or newer, inspect local agent trace sources, authenticate the workstation, and run an initial sync.
+Build the Go 1.24 or newer client binary from the repository root and inspect local agent trace files before sending any data. Running a live sync against your default home directory uploads every discovered session on the workstation, so start with `sources` and `--dry-run` to prevent unintentional bulk uploads. To test end-to-end ingestion safely with an isolated synthetic trace, follow [Quickstart](docs/src/content/docs/quickstart.md).
 
 ```bash
 make client-build
 ./bin/tracey sources
-./bin/tracey login --server http://localhost:8000
-./bin/tracey sync
-./bin/tracey status
+./bin/tracey sync --dry-run
 ```
-
-Run `./bin/tracey install-service` to register a background launchd or systemd service for continuous syncing.
 
 ## Deploy and Distribute
 

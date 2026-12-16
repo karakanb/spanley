@@ -7,7 +7,8 @@ APP_KEY="base64:$(openssl rand -base64 32)"
 POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 TRACEY_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
 export COMPOSE_PROJECT_NAME TRACEY_IMAGE APP_KEY POSTGRES_PASSWORD TRACEY_BOOTSTRAP_TOKEN
-export APP_URL=https://tracey.example.test SESSION_SECURE_COOKIE=true BIND_ADDRESS=127.0.0.1 PORT=0
+unset SESSION_SECURE_COOKIE
+export APP_URL=http://localhost:8000 BIND_ADDRESS=127.0.0.1 PORT=0
 export COMPOSE_DISABLE_ENV_FILE=1
 cleanup() {
   docker compose down -v --remove-orphans
@@ -18,7 +19,7 @@ docker compose build server
 docker compose up -d --no-build --wait --wait-timeout 150
 base="http://$(docker compose port server 8000)"
 for path in up register api/v1/health; do
-  curl --fail --silent --show-error -H 'Host: tracey.example.test' "$base/$path" >/dev/null
+  curl --fail --silent --show-error -H 'Host: localhost:8000' "$base/$path" >/dev/null
 done
 docker compose exec -T server sh -ec 'test "$(id -u)" != 0 && test ! -e /app/.env && test -s /app/public/build/manifest.json'
 for service in worker scheduler; do

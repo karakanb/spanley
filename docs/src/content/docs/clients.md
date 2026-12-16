@@ -54,7 +54,7 @@ Optional `--name` and `--email` flags record display metadata. The `git_email` f
 
 ### Jamf-Managed macOS Rollout
 
-Install the verified `tracey` binary separately as a root-owned MDM payload at `/usr/local/bin/tracey` (executable, owned by root, and not a symlink). Then run `deploy/mdm/jamf-enroll.sh` from Jamf Pro with parameter 4 set to the HTTPS server URL and parameter 5 set to the enrollment token. The script runs as root, identifies the active console user, enrolls under that user via `--token-stdin` when `~/.config/tracey/config.json` does not exist, clears the token from memory, and installs the user LaunchAgent.
+Install the verified `tracey` binary separately as a root-owned MDM payload at `/usr/local/bin/tracey` (executable, owned by root, and not a symlink). Then run `deploy/mdm/jamf-enroll.sh` from Jamf Pro with parameter 4 set to the HTTPS server URL and parameter 5 set to the enrollment token. The script runs as root, identifies the active console user, enrolls under that user via `--token-stdin` when `~/.config/tracey/config.json` does not exist, unsets the token variable, and installs the user LaunchAgent.
 
 ## Run the Background Service
 
@@ -76,9 +76,19 @@ Passing `--log-file` enables log rotation at 10 MB with three retained files.
 
 ## Agent Paths, Isolation, and Sync Limits
 
-Tracey supports five agents (`claude_code`, `claude_cowork`, `antigravity`, `codex`, and `opencode`) and reads their default local trace directories under the user home directory. Run `tracey sources` or `tracey sources --json` to inspect discovered file paths and byte sizes before syncing.
+Tracey discovers local trace files under the active user home directory for five supported agents.
 
-Configuration defaults to `~/.config/tracey/config.json` (`TRACEY_CONFIG`) and cursor state defaults to `~/.local/share/tracey/state.json` (`TRACEY_STATE`). Keep tests separate from real developer history by setting isolated `HOME`, `TRACEY_CONFIG`, and `TRACEY_STATE` paths or passing `--config` and `--state`.
+| Agent | Default Local Paths | Format |
+| --- | --- | --- |
+| `claude_code` | `~/.claude/projects/**/*.jsonl` | JSONL |
+| `claude_cowork` | `~/Library/Application Support/Claude/local-agent-mode-sessions` and `~/Library/Application Support/Claude/claude-code-sessions` (macOS), `~/.config/Claude/local-agent-mode-sessions` (Linux), `%APPDATA%\Claude\local-agent-mode-sessions` (Windows) | `audit.jsonl` and `*.jsonl` |
+| `antigravity` | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl` and `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | JSONL |
+| `codex` | `~/.codex/sessions/**/*.jsonl` and `~/.codex/archived_sessions/**/*.jsonl` | JSONL |
+| `opencode` | `~/.local/share/opencode/opencode.db` | Read-only SQLite (v1 and v2 schemas) |
+
+Configuration defaults to `~/.config/tracey/config.json` (`TRACEY_CONFIG` or `--config`) and cursor checkpoints default to `~/.local/share/tracey/state.json` (`TRACEY_STATE` or `--state`). Each checkpoint file is bound to its target server URL and organization destination, so pointing an existing checkpoint file at a different server or organization stops with a destination mismatch error.
+
+JSONL collectors enforce a 64 MiB per-line limit. Passing `--max-events` caps the number of events read per file (or per OpenCode database pass), allowing large backlogs to sync incrementally when combined with `--max-files` and `--agents`. Run `tracey sources` or `tracey sources --json` to inspect discovered paths and sizes before syncing, and isolate test runs with dedicated `HOME`, `TRACEY_CONFIG`, and `TRACEY_STATE` paths. The server also enforces ingestion rate limits (`TRACEY_INGEST_RATE_PER_MIN` default 180 per device and `TRACEY_ORG_INGEST_RATE_PER_MIN` default 1800 per organization) and responds with HTTP `429` and `Retry-After`.
 
 Manual sync supports agent filters, file caps, event caps, and dry runs.
 
@@ -86,8 +96,6 @@ Manual sync supports agent filters, file caps, event caps, and dry runs.
 tracey sync --dry-run
 tracey sync --agents codex,claude_code --max-files 20 --max-events 500
 ```
-
-The server also applies ingestion rate limits (`TRACEY_INGEST_RATE_PER_MIN`, default 180 per device, and `TRACEY_ORG_INGEST_RATE_PER_MIN`, default 1800 per organization) and returns HTTP `429` with `Retry-After`.
 
 Devices holding the `command:exec` scope execute only allowlisted remote actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`) under a five-minute delivery lease.
 
@@ -98,6 +106,6 @@ Run `tracey status` to verify the server URL, organization, device ID, watched a
 - **Destination mismatch error** occurs when a cursor state file belongs to another server or organization. Use the original configuration or pass a dedicated `--state` file.
 - **Corrupt state warning** moves the unreadable file to a timestamped `.corrupt-*` sibling and resyncs cleanly because the server deduplicates events.
 - **Paused collection** occurs when the device is paused or when the intersection of device watched agents and organization allowed agents is empty.
-- **HTTP 403 Forbidden** indicates permanent device token revocation. Delete the old configuration file and re-enroll the workstation, noting that new uploads attach to the new device ID.
+- **HTTP 403 Forbidden** can result from permanent device token revocation, a missing token scope for the requested endpoint (`ingest:write`, `config:read`, or `command:exec`), or removal of the linked user from the organization. Check `tracey status` and server audit logs to confirm the cause before deleting `~/.config/tracey/config.json` and re-enrolling, because re-enrollment assigns a new device ID and can split ongoing session history.
 
 For server setup and fleet policies, see [Enterprise Deployment](../enterprise/) and [Security](../security/).
