@@ -1,0 +1,15 @@
+package migrations
+
+import "go.laravel.com/db"
+
+var All = []db.Migration{
+	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
+	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
+	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
+	{Name: "2026_12_15_000001_create_organizations_and_teams_tables", Run: createOrganizationsAndTeamsTables},
+	{Name: "2026_12_15_000002_create_devices_and_auth_tables", Run: createDevicesAndAuthTables},
+	{Name: "2026_12_15_000003_create_traces_and_audit_tables", Run: createTracesAndAuditTables},
+	{Name: "2026_12_15_000004_add_cost_usd_to_trace_events", Run: addCostUSDToTraceEvents},
+	{Name: "2026_12_16_000001_add_tool_calls_and_daily_rollups", Run: addToolCallsAndDailyRollups},
+	{Name: "2026_12_16_000002_harden_trace_collection", Run: hardenTraceCollection},
+}

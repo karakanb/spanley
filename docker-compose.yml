@@ -1,0 +1,104 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tracey
+      POSTGRES_USER: tracey
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a random URL-safe password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracey -d tracey"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server: &tracey
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.server
+    image: tracey-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      APP_NAME: Tracey
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      APP_KEY: ${APP_KEY:?Set APP_KEY (e.g. base64:...)}
+      DATABASE_URL: postgres://tracey:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a random URL-safe password}@postgres:5432/tracey?sslmode=disable
+      TRACEY_MULTI_TENANT: ${TRACEY_MULTI_TENANT:-false}
+      TRACEY_BOOTSTRAP_TOKEN: ${TRACEY_BOOTSTRAP_TOKEN:-}
+      TRACEY_VERIFIED_DOMAINS: ${TRACEY_VERIFIED_DOMAINS:-}
+      MAIL_MAILER: ${MAIL_MAILER:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_BUCKET: ${AWS_BUCKET:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_USE_PATH_STYLE_ENDPOINT: ${AWS_USE_PATH_STYLE_ENDPOINT:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - storage:/app/storage
+
+  # Runs queued storage maintenance and model pricing jobs.
+  worker:
+    <<: *tracey
+    ports: []
+    healthcheck:
+      disable: true
+    depends_on:
+      server:
+        condition: service_healthy
+    command: ["/app/tracey-server", "queue:work"]
+
+  # Queues storage maintenance every minute and pricing refreshes hourly.
+  scheduler:
+    <<: *tracey
+    ports: []
+    healthcheck:
+      disable: true
+    depends_on:
+      server:
+        condition: service_healthy
+    command: ["/app/tracey-server", "schedule:work"]
+
+  # Optional S3-compatible object store for local testing (`docker compose --profile s3 up -d`)
+  minio:
+    image: minio/minio:latest
+    profiles: ["s3"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        : "$${MINIO_ROOT_USER:?Set AWS_ACCESS_KEY_ID for MinIO}"
+        : "$${MINIO_ROOT_PASSWORD:?Set AWS_SECRET_ACCESS_KEY for MinIO}"
+        exec minio server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:-}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  postgres_data:
+  minio_data:
+  storage:

@@ -1,0 +1,114 @@
+package service
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+)
+
+func Install() (string, error) {
+	binPath, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	binPath, _ = filepath.EvalSymlinks(binPath)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	logDir := filepath.Join(home, ".local", "share", "tracey", "logs")
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		return "", err
+	}
+
+	switch runtime.GOOS {
+	case "darwin":
+		plistDir := filepath.Join(home, "Library", "LaunchAgents")
+		if err := os.MkdirAll(plistDir, 0o755); err != nil {
+			return "", err
+		}
+		plistPath := filepath.Join(plistDir, "dev.tracey.daemon.plist")
+		plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.tracey.daemon</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>%s</string>
+        <string>daemon</string>
+        <string>--log-file</string>
+        <string>%s</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>%s</string>
+    <key>StandardErrorPath</key>
+    <string>%s</string>
+</dict>
+</plist>
+`, binPath, filepath.Join(logDir, "daemon.log"), filepath.Join(logDir, "daemon.out.log"), filepath.Join(logDir, "daemon.err.log"))
+
+		if err := os.WriteFile(plistPath, []byte(plist), 0o644); err != nil {
+			return "", err
+		}
+		_ = exec.Command("launchctl", "unload", plistPath).Run()
+		if out, err := exec.Command("launchctl", "load", "-w", plistPath).CombinedOutput(); err != nil {
+			return plistPath, fmt.Errorf("wrote %s but launchctl load failed: %w (%s)", plistPath, err, string(out))
+		}
+		return plistPath, nil
+
+	case "linux":
+		unitDir := filepath.Join(home, ".config", "systemd", "user")
+		if err := os.MkdirAll(unitDir, 0o755); err != nil {
+			return "", err
+		}
+		unitPath := filepath.Join(unitDir, "tracey.service")
+		unit := fmt.Sprintf(`[Unit]
+Description=Tracey Coding Agent Trace Collector Daemon
+After=network-online.target
+
+[Service]
+ExecStart=%s daemon --log-file %s
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+`, binPath, filepath.Join(logDir, "daemon.log"))
+		if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil {
+			return "", err
+		}
+		_ = exec.Command("systemctl", "--user", "daemon-reload").Run()
+		_ = exec.Command("systemctl", "--user", "enable", "--now", "tracey.service").Run()
+		return unitPath, nil
+
+	default:
+		return "", fmt.Errorf("automatic service installation is supported on macOS and Linux; run `tracey daemon` under your service manager on %s", runtime.GOOS)
+	}
+}
+
+func Uninstall() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		plistPath := filepath.Join(home, "Library", "LaunchAgents", "dev.tracey.daemon.plist")
+		_ = exec.Command("launchctl", "unload", "-w", plistPath).Run()
+		return os.Remove(plistPath)
+	case "linux":
+		unitPath := filepath.Join(home, ".config", "systemd", "user", "tracey.service")
+		_ = exec.Command("systemctl", "--user", "disable", "--now", "tracey.service").Run()
+		return os.Remove(unitPath)
+	default:
+		return nil
+	}
+}

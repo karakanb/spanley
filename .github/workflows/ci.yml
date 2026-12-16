@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: tracey
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      - name: Install frontend dependencies & build
+        working-directory: server
+        run: |
+          npm ci
+          npm run types:check
+          npm run check
+          npm test
+          npm run build
+      - name: Vet & test Laravel Go server
+        working-directory: server
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/tracey?sslmode=disable
+          APP_KEY: base64:tUcrDLNuhjU9xljMRkTj6b/cdHNnshaiUKyxjbFFPXo=
+        run: |
+          go vet ./...
+          go test -v ./...
+
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: client/go.sum
+      - name: Vet, test, and cross-compile Tracey client
+        working-directory: client
+        run: |
+          go vet ./...
+          go test -v ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/tracey-darwin-arm64 ./cmd/tracey
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/tracey-linux-amd64 ./cmd/tracey
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/tracey-windows-amd64.exe ./cmd/tracey

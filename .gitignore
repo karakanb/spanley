@@ -1,0 +1,42 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build artifacts
+bin/
+dist/
+*.exe
+/tracey
+/traceyd
+server/app
+server/tmp/
+server/public/build/
+server/bootstrap/ssr/
+server/storage/*.sqlite
+server/storage/logs/*.log
+server/storage/framework/
+server/storage/app/
+
+# Dependencies
+node_modules/
+vendor/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Test & coverage
+coverage.out
+*.test
+
+.claude/
+**/.vitepress/cache/
+**/.vitepress/dist/
+*.tgz
