@@ -20,7 +20,10 @@ cleanup() {
 }
 trap cleanup EXIT
 docker compose build server
-docker compose up -d --no-build --wait --wait-timeout 150
+if ! docker compose up -d --no-build --wait --wait-timeout 150; then
+  docker compose logs --tail=30 postgres migrate server
+  exit 1
+fi
 base="http://$(docker compose port server 8000)"
 for path in up register api/v1/health; do
   curl --fail --silent --show-error -H "Host: ${APP_URL#http://}" "$base/$path" >/dev/null
