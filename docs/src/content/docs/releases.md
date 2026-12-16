@@ -82,12 +82,15 @@ Private release candidate tags such as `v0.1.0-rc.1` are signed with an ephemera
 
 Tracey client binaries do not include native Apple notarization on macOS or Windows Authenticode code signing. The Helm chart is distributed as a `.tgz` asset on GitHub Releases.
 
-## Maintainer release checklist
+## Activate public distribution
 
-Complete these checks on `main` before tagging a public stable release.
+Complete these repository controls when switching `karakanb/tracey` from private to public, before cutting the first stable tag.
 
-1. Run `make test`, `make docs-build`, `make chart-test`, and `scripts/package.sh 0.1.0` locally and confirm all checks pass.
-2. Confirm no secrets, `.env` files, or `rehearsal.pub` keys are staged or tracked in git.
-3. Verify the GHCR package visibility for `ghcr.io/karakanb/tracey` is set appropriately before making the repository public.
-4. Enable GitHub Pages from GitHub Actions in repository settings so the documentation site publishes to `https://karakanb.github.io/tracey/`.
-5. Push the signed stable tag `vX.Y.Z` from `main` and confirm `.github/workflows/release.yml` verifies all signatures and publishes the GitHub Release and GHCR images.
+1. Protect `main` and restrict `v*` tag rules so only maintainers can push or delete release tags. Because Cosign 3 keyless signatures bind to `.github/workflows/release.yml` at `refs/tags/vX.Y.Z`, protecting `main`, workflow files, and `v*` tags directly protects the release signing identity.
+2. Create a GitHub environment named `release` with required human reviewers so stable tags wait for explicit approval before signing and publishing.
+3. Audit prior private workflow runs, rehearsal releases, and container images, then decide what to delete before making the repository public. Private `vX.Y.Z-rc.N` rehearsal artifacts use ephemeral keys and stay out of production.
+4. Set GitHub Pages to deploy from GitHub Actions, then trigger a manual workflow dispatch to publish `https://karakanb.github.io/tracey/` without waiting for a new commit on `main`.
+5. Review GHCR package visibility and permissions independently of the repository, because changing repository visibility does not automatically update container package access.
+6. Enable GitHub private vulnerability reporting after the repository is public if your security process uses it.
+
+If a release workflow fails after creating a draft release or uploading partial assets, remove the incomplete draft, fix the underlying issue on `main`, and tag a new version. Verify that the published GitHub Release contains all client binaries, the Helm chart archive, `SHA256SUMS`, and matching `.sigstore.json` bundles, and that `https://karakanb.github.io/tracey/` loads cleanly.

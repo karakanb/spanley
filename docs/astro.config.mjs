@@ -16,7 +16,7 @@ export default defineConfig({
     editLink: { baseUrl: 'https://github.com/karakanb/tracey/edit/main/docs/' },
     customCss: ['./src/styles/tracey.css'],
     sidebar: [
-      {label: 'Tracey', items: ['index', 'quickstart', 'clients']},
+      {label: 'Start here', items: [{slug: 'index', label: 'Overview'}, 'quickstart', 'clients']},
       {label: 'Enterprise', items: ['enterprise', 'kubernetes', 'operations', 'security']},
       {label: 'Project', items: ['releases', 'development']},
     ],

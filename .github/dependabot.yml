@@ -4,7 +4,7 @@ updates:
     directory: /
     schedule: { interval: weekly }
   - package-ecosystem: npm
-    directories: ["/docs", "/server"]
+    directories: ["/docs", "/server", "/scripts/browser"]
     schedule: { interval: weekly }
   - package-ecosystem: gomod
     directories: ["/client", "/server"]

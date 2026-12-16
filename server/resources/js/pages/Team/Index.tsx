@@ -52,6 +52,7 @@ const roleLabel = (role: string) => ROLE_LABELS[role] ?? role;
 
 export default function TeamIndex({ members, invitations, teams, memberStats, canManage, appUrl }: TeamIndexProps) {
     const page = usePage<SharedPageProps>();
+    const isOwner = page.props.auth.role === 'owner';
     const flash = (page.flash ?? {}) as Record<string, unknown>;
     const inviteUrl = typeof flash.inviteUrl === 'string' ? flash.inviteUrl : null;
 
@@ -182,6 +183,10 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                                 <TableBody>
                                     {members.map((m) => {
                                         const st = statsMap.get(m.user_id);
+                                        const editable =
+                                            canManage &&
+                                            m.user_id !== page.props.auth.user?.id &&
+                                            (isOwner || m.role !== 'owner');
                                         return (
                                             <TableRow key={m.id}>
                                                 <TableCell>
@@ -208,14 +213,14 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {canManage ? (
+                                                    {editable ? (
                                                         <NativeSelect
                                                             className="w-28 [&_select]:h-8"
                                                             value={m.role}
                                                             onChange={(e) => updateRole(m.id, e.target.value)}
                                                             aria-label={`Role for ${m.user?.name ?? 'member'}`}
                                                         >
-                                                            <option value="owner">Owner</option>
+                                                            {isOwner && <option value="owner">Owner</option>}
                                                             <option value="admin">Admin</option>
                                                             <option value="member">Member</option>
                                                             <option value="viewer">Viewer</option>
@@ -239,6 +244,7 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                                                             variant="ghost"
                                                             size="icon-sm"
                                                             className="text-muted-foreground hover:text-destructive"
+                                                            disabled={!editable}
                                                             aria-label={`Remove ${m.user?.name ?? 'member'}`}
                                                             onClick={() => {
                                                                 if (

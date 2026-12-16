@@ -288,3 +288,34 @@ func TestRemovedMemberStaysRemovedAcrossLoginAndDirectoryRefresh(t *testing.T) {
 	}
 	client.AssertDatabaseCount("organization_members", 1)
 }
+
+func TestOwnershipChangesRequireAnotherCurrentOwner(t *testing.T) {
+	client, org, dev := setupIngest(t)
+	ctx := client.Context()
+	owner, err := model.Find[models.User](ctx, *dev.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegate := client.Create(factories.User)
+	if _, err := tracey.AddMemberToOrganization(ctx, org, &delegate, models.RoleAdmin, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := func(id int64) string {
+		m, err := model.Query[models.OrganizationMember]().WhereEq("organization_id", org.ID).WhereEq("user_id", id).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("/team/members/%d", m.ID)
+	}
+	ownerPath, adminPath := path(owner.ID), path(delegate.ID)
+	demote := map[string]string{"role": "member"}
+	promote := map[string]string{"role": "owner"}
+	client.ActingAs(&owner).PatchJSON(ownerPath, demote).AssertStatus(403)
+	client.ActingAs(&delegate).PatchJSON(ownerPath, demote).AssertStatus(403)
+	client.ActingAs(&delegate).PatchJSON(adminPath, promote).AssertStatus(403)
+	client.ActingAs(&delegate).DeleteJSON(ownerPath, nil).AssertStatus(403)
+	client.ActingAs(&owner).PatchJSON(adminPath, promote).AssertOK()
+	client.ActingAs(&delegate).DeleteJSON(ownerPath, nil).AssertOK()
+	client.AssertDatabaseHas("organization_members", db.Values{"organization_id": org.ID, "user_id": delegate.ID, "role": "owner"})
+	client.AssertDatabaseHas("devices", db.Values{"id": dev.ID, "status": "revoked"})
+}

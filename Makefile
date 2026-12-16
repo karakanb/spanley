@@ -5,7 +5,7 @@ VERSION ?= 0.1.0
 
 help:
 	@echo "Tracey Monorepo Commands:"
-	@echo "  make dev            - Run migrations, seed demo data, build UI, and start Laravel Go dev stack"
+	@echo "  make dev            - Start the development server, queue worker and UI"
 	@echo "  make build          - Build production server binary + React assets + client CLI binary"
 	@echo "  make test           - Run Go and frontend tests, type checks and lint"
 	@echo "  make migrate        - Run PostgreSQL migrations"

@@ -14,7 +14,7 @@ Install frontend dependencies and create a local `.env` file from `.env.example`
 
 ```bash
 npm ci
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Set `APP_KEY` and `DATABASE_URL` in `.env`. Build the server binary (`../bin/tracey-server`) and frontend bundle (`public/build`) from the repository root.

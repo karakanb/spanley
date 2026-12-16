@@ -410,22 +410,57 @@ func UpdateMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Add another owner before transferring responsibility. Never allow
-	// a stale form or a delegated admin to demote the current owner.
-	if target.Role == models.RoleOwner && form.Role != models.RoleOwner || form.Role == models.RoleOwner && actor.Role != models.RoleOwner {
+	if target.UserID == actor.UserID && form.Role != actor.Role ||
+		(actor.Role != models.RoleOwner && (target.Role == models.RoleOwner || form.Role == models.RoleOwner)) {
 		return web.Abort(http.StatusForbidden)
 	}
-	_, err = db.Table("organization_members").WhereEq("id", target.ID).WhereEq("role", target.Role).Update(r, db.Values{
-		"role":       form.Role,
-		"department": nullIfEmpty(form.Department),
-		"title":      nullIfEmpty(form.Title),
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := lockMemberships(ctx, actor, &target); err != nil {
+			return err
+		}
+		_, err := db.Table("organization_members").WhereEq("id", target.ID).Update(ctx, db.Values{
+			"role":       form.Role,
+			"department": nullIfEmpty(form.Department),
+			"title":      nullIfEmpty(form.Title),
+		})
+		return err
 	})
+	if errors.Is(err, errMembershipChanged) {
+		return web.Abort(http.StatusConflict)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-
 	inertia.Flash(r, "status", "Member role updated.")
 	return web.Back()
+}
+
+var errMembershipChanged = errors.New("membership changed during request")
+
+// Recheck both roles under ordered row locks so two owners cannot
+// simultaneously demote or remove each other and orphan the workspace.
+func lockMemberships(ctx context.Context, actor, target *models.OrganizationMember) error {
+	rows, err := db.Select[struct {
+		ID   int64
+		Role string
+	}](ctx, `select id,role from organization_members
+	where organization_id=? and id in (?,?) order by id for update`, actor.OrganizationID, actor.ID, target.ID)
+	if err != nil {
+		return err
+	}
+	seenActor, seenTarget := false, false
+	for _, row := range rows {
+		if row.ID == actor.ID && row.Role == actor.Role {
+			seenActor = true
+		}
+		if row.ID == target.ID && row.Role == target.Role {
+			seenTarget = true
+		}
+	}
+	if !seenActor || !seenTarget {
+		return errMembershipChanged
+	}
+	return nil
 }
 
 func RemoveMember(r *web.Request) *web.Response {
@@ -450,7 +485,7 @@ func RemoveMember(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	if target.Role == models.RoleOwner {
+	if target.Role == models.RoleOwner && actor.Role != models.RoleOwner {
 		return web.Abort(http.StatusForbidden)
 	}
 	if target.UserID == user.ID {
@@ -458,7 +493,10 @@ func RemoveMember(r *web.Request) *web.Response {
 		return web.Back()
 	}
 
-	if err := db.Transaction(r, func(ctx context.Context) error {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := lockMemberships(ctx, actor, &target); err != nil {
+			return err
+		}
 		if _, err := db.Exec(ctx, "insert into organization_removals(organization_id,user_id) values(?,?) on conflict do nothing", org.ID, target.UserID); err != nil {
 			return err
 		}
@@ -468,18 +506,14 @@ func RemoveMember(r *web.Request) *web.Response {
 		if _, err := db.Exec(ctx, "delete from organization_invitations where organization_id=? and email=(select email from users where id=?) and accepted_at is null", org.ID, target.UserID); err != nil {
 			return err
 		}
-		n, err := db.Table("organization_members").WhereEq("id", target.ID).WhereEq("role", target.Role).Delete(ctx)
-		if err != nil {
-			return err
-		}
-		if n != 1 {
-			return errors.New("membership changed during removal")
-		}
-		return nil
-	}); err != nil {
+		return model.Delete(ctx, &target)
+	})
+	if errors.Is(err, errMembershipChanged) {
+		return web.Abort(http.StatusConflict)
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
-
 	inertia.Flash(r, "status", "Member removed from organization.")
 	return web.Back()
 }

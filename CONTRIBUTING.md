@@ -1,78 +1,50 @@
 # Contributing to Tracey
 
-Contributions target the `main` branch through pull requests. Keep changes scoped, preserve backward compatibility for API and CLI flags, and run the quality gates below before opening a pull request.
+Tracey is licensed under Apache-2.0 and accepts pull requests against `main`.
 
-## Local Toolchain
+## Prerequisites
 
-Install the following runtimes before building or running tests locally.
+- Go 1.27 for `server/` and Go 1.24 or newer for `client/`
+- Node 24 for the web UI and `docs/`
+- PostgreSQL 16 with an isolated local development role that has `createdb`
+- Docker Compose v2 and Helm for container and chart checks
 
-- Go 1.24 or newer for `client/`
-- Go 1.27 for `server/`
-- Node 24 for frontend assets in `server/` and Astro Starlight documentation in `docs/`
-- PostgreSQL 16 with an isolated local development role that holds the `CREATEDB` privilege
-- Helm v3 for chart validation and packaging
+## Local setup
 
-## Configure the Development Environment
-
-Install server frontend dependencies and create `server/.env` from `server/.env.example`.
+Copy `server/.env.example` to `server/.env`, set `DATABASE_URL` to your local PostgreSQL database, and generate `APP_KEY` with `openssl`.
 
 ```bash
+export APP_KEY="base64:$(openssl rand -base64 32)"
 (cd server && npm ci)
-cp server/.env.example server/.env
 ```
 
-Set `APP_KEY` and `DATABASE_URL` in `server/.env` so they point to your local PostgreSQL 16 role. Production builds never seed default data or ship default credentials, so keep local test fixtures isolated to development and test environments.
+## Build and verify
 
-## Build and Run Locally
-
-Build the client binary (`bin/tracey`), server binary (`bin/tracey-server`), and compiled web assets (`server/public/build`) from the repository root.
+Run the full build and test suite before opening a pull request.
 
 ```bash
 make build
-```
-
-Run the server from inside `server/` so it resolves configuration and static assets relative to that directory.
-
-```bash
-cd server
-../bin/tracey-server migrate --force
-../bin/tracey-server serve --host 127.0.0.1 --port 8000
-```
-
-Preview the Astro Starlight documentation site locally with Node 24.
-
-```bash
-cd docs
-npm ci
-npm run dev
-```
-
-## Quality Gates
-
-Run the relevant checks from the repository root before submitting a pull request.
-
-```bash
 make test
+```
+
+`make build` produces `bin/tracey`, `bin/tracey-server`, and `server/public/build`. Start the compiled server from `server/` with `../bin/tracey-server serve`.
+
+Run the additional checks that match the files you changed.
+
+```bash
 make docs-build
 make chart-test
-scripts/package.sh 0.1.0
+make smoke
+./scripts/package.sh 0.1.0
 ```
 
-- `make test` runs the server and client test suites against PostgreSQL 16 using `server/.env`.
-- `make docs-build` builds static documentation into `docs/dist` and runs link validation. The default `DOCS_BASE` is `/tracey`, and custom hosting can set `DOCS_BASE=/` alongside `DOCS_SITE`.
-- `make chart-test` lints and renders the Helm chart under `charts/tracey/`.
-- `scripts/package.sh 0.1.0` verifies cross-compilation of client binaries, Helm chart packaging into `dist/0.1.0/`, and `SHA256SUMS` generation.
+- `make docs-build` installs `docs/` dependencies and verifies Astro Starlight links into `docs/dist` using `DOCS_BASE=/tracey` by default.
+- `make chart-test` runs `helm lint --strict` and renders `charts/tracey`.
+- `make smoke` builds the server container, runs migrations, checks `/up`, `/register`, and `/api/v1/health`, and verifies non-root execution.
 
-## Release Workflow Notes
+## Pull request guidelines
 
-The release workflow in `.github/workflows/release.yml` runs CI before packaging and signing assets.
-
-- Private prerelease tags such as `v0.1.0-rc.1` generate an ephemeral signing key (`rehearsal.pub`) for rehearsal testing only and never publish to public Sigstore services.
-- Public stable tags `vX.Y.Z` pushed from `main` sign every client binary, the Helm chart `.tgz`, and `SHA256SUMS` with individual Cosign 3 keyless `.sigstore.json` bundles, verify each bundle before publishing the GitHub Release, and publish signed `linux/amd64` and `linux/arm64` images to `ghcr.io/karakanb/tracey`.
-
-## Pull Request Checklist
-
-1. Branch from `main` and keep commits focused on a single change.
-2. Update relevant pages under [docs/src/content/docs/](docs/src/content/docs/development.md) when changing CLI flags, environment variables, or deployment defaults.
-3. Confirm no secrets, local `.env` files, or rehearsal keys are committed.
-4. Verify Apache-2.0 headers and attribution requirements in [LICENSE](LICENSE) and [NOTICE](NOTICE) remain intact.
+- Keep changes focused and include tests for server, client, or chart behavior.
+- Never commit `.env` files, default credentials, or production database seeding.
+- Treat agent traces as sensitive data that may hold prompts, source code, tool output, or credentials, and preserve strict HTTPS enforcement and redirect rejection in `client/`.
+- Report security issues privately once GitHub private vulnerability reporting is enabled on the repository.
