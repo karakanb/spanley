@@ -1,17 +1,13 @@
 ---
 title: Enterprise Deployment
-description: Deploy Tracey in production with Caddy, external PostgreSQL, S3 object storage, Google Workspace SSO, and fleet lifecycle controls.
+description: Run Tracey in production behind Caddy, connect external PostgreSQL and S3 storage, and set up Google Workspace SSO and offboarding.
 ---
 
-This guide covers production deployment choices, reverse proxy setup, external storage, enterprise identity, and workstation lifecycle management.
+For most teams, a single VM running Docker Compose behind Caddy is the simplest way to run Tracey in production. As volume grows, move PostgreSQL and raw trace payloads to managed Postgres + S3/R2, or switch to the [Kubernetes Helm chart](../kubernetes/).
 
-## Choose a Deployment Topology
+## Single-host Docker Compose behind Caddy
 
-A single host running Docker Compose behind Caddy on the same host provides a clean production baseline with automatic TLS. Separating state into managed PostgreSQL 16 and S3-compatible object storage simplifies backups and capacity planning. For multi-replica or cluster deployments, follow [Kubernetes Deployment](../kubernetes/).
-
-## Single-Host Production Compose Behind Caddy
-
-Keep `docker-compose.yml` bound to `127.0.0.1:8000` (the default `BIND_ADDRESS=127.0.0.1` and `PORT=8000`) so the application container listens only on the host loopback network. Store generated secrets and HTTPS settings in a mode `0600` `.env` file.
+Keep `docker-compose.yml` bound to loopback (`BIND_ADDRESS=127.0.0.1`, `PORT=8000` — both are the defaults) so the app isn't exposed directly to the internet. Put your production config in a `0600` `.env` file:
 
 ```bash
 APP_URL=https://tracey.example.com
@@ -22,7 +18,7 @@ APP_KEY=base64:REPLACE_WITH_OPENSSL_BASE64_32
 TRACEY_BOOTSTRAP_TOKEN=REPLACE_WITH_OPENSSL_HEX_32
 ```
 
-Configure Caddy on the host to terminate TLS and proxy requests to `127.0.0.1:8000`.
+Point Caddy at `127.0.0.1:8000` for automatic TLS:
 
 ```text
 tracey.example.com {
@@ -30,39 +26,37 @@ tracey.example.com {
 }
 ```
 
-Build and start the stack from a trusted checkout.
+Start the stack (either build locally or pull a tagged image from GHCR):
 
 ```bash
+# Build from source
 docker compose build server
 docker compose up -d --no-build --wait
-```
 
-When using a published container image (using `v0.1.0` as an example tag), pull the images first.
-
-```bash
+# Or pull a published image
 export TRACEY_IMAGE=ghcr.io/karakanb/tracey:v0.1.0
 docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```
 
-Register the initial owner at `https://tracey.example.com/register` with `TRACEY_BOOTSTRAP_TOKEN`, remove `TRACEY_BOOTSTRAP_TOKEN` from `.env`, and recreate the containers so signup remains closed.
+Register the first workspace owner at `https://tracey.example.com/register` with `TRACEY_BOOTSTRAP_TOKEN`, then delete `TRACEY_BOOTSTRAP_TOKEN` from `.env` and recreate the containers:
 
 ```bash
-docker compose up -d --no-build --wait
+docker compose up -d --no-build --force-recreate server worker scheduler
 ```
 
-Confirm external TLS health checks succeed.
+Verify TLS and health from outside:
 
 ```bash
 curl -fsS https://tracey.example.com/up
 curl -fsS https://tracey.example.com/api/v1/health
 ```
 
-## External PostgreSQL and S3 Storage
+## External PostgreSQL and S3 storage
 
-The standard `docker-compose.yml` stack provisions its own `postgres:16` container and ignores `DATABASE_URL`. To connect Tracey to an external managed PostgreSQL 16 database, run the server binary directly or deploy the Helm chart with `DATABASE_URL` configured for full TLS verification (`sslmode=verify-full`). Optional read replicas can be configured through `DB_READ_HOSTS` with `DB_STICKY=true`.
+The bundled `docker-compose.yml` runs its own `postgres:16` container and ignores `DATABASE_URL`. To use a managed PostgreSQL 16 database (RDS, Cloud SQL, Neon, etc.), run the server binary directly or deploy with the [Helm chart](../kubernetes/) and set `DATABASE_URL` with `sslmode=verify-full`. If you have read replicas, configure `DB_READ_HOSTS` alongside `DB_STICKY=true`.
 
-To offload trace event payloads to AWS S3, Cloudflare R2, or MinIO, configure the S3 variables on the server, worker, and scheduler containers.
+To offload raw trace event payloads from Postgres to AWS S3, Cloudflare R2, or MinIO, set these variables on `server`, `worker`, and `scheduler`:
 
 ```bash
 AWS_BUCKET=example-tracey-traces
@@ -73,36 +67,45 @@ AWS_ENDPOINT=https://account-id.r2.cloudflarestorage.com
 AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
-Omit `AWS_ENDPOINT` and leave `AWS_USE_PATH_STYLE_ENDPOINT=false` for standard AWS S3. In **Settings**, switch the organization trace storage driver to S3 and run the migration action to move existing PostgreSQL event payloads to object storage. Existing PostgreSQL payloads remain readable throughout the transition.
+For standard AWS S3, leave `AWS_ENDPOINT` unset and `AWS_USE_PATH_STYLE_ENDPOINT=false`. Once configured, switch the organization's storage driver to S3 in **Settings** and trigger the migration action to move existing payloads over — old Postgres payloads stay readable the entire time.
 
-## Enterprise Identity and Invitations
+## Invitations, SSO, and directory sync
 
-Public signup stays closed after the first workspace is created.
+Public signup stays closed after you create the first workspace.
 
-### Email Invitations
+### Email invitations
 
-Configure an email provider such as Resend (`MAIL_MAILER=resend`, `RESEND_API_KEY`, and `MAIL_FROM_ADDRESS`). Administrators share generated invitation links. Existing users sign in with their invited account, and new or unverified addresses verify mailbox ownership with a 15-minute code.
+Configure an email provider such as Resend (`MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`) and send invite links from **Team**. Existing users sign in normally; new or unverified email addresses confirm ownership with a 15-minute code.
 
-### Google Workspace SSO and Auto-Join
+### Google Workspace SSO and domain auto-join
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and configure `https://tracey.example.com/auth/google/callback` as the authorized redirect URI.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and register `https://tracey.example.com/auth/google/callback` as an authorized redirect URI in Google Cloud.
 
-Automatic domain join requires three explicit steps. Verify ownership of the domain outside Tracey, set `TRACEY_VERIFIED_DOMAINS=example.com=1` (comma-separated `domain=organization_id` pairs) in the server environment, and enable **Auto-Join by Domain** in workspace settings. Only Google Workspace identities with a verified email and matching hosted domain (`hd`) can auto-join.
+To let anyone on your Google Workspace domain join automatically without an invite:
 
-### Google Workspace Directory Sync
+1. Verify you control the domain outside Tracey.
+2. Set `TRACEY_VERIFIED_DOMAINS=example.com=1` (comma-separated `domain=organization_id` pairs) in the server environment.
+3. Turn on **Auto-Join by Domain** in workspace settings.
 
-In **Settings**, save the corporate domain, default role, and toggles for auto-provisioning users and syncing groups as teams. Keep these directory sync behaviors in mind.
+Only Google Workspace accounts with a verified email and a matching hosted domain (`hd` claim) can auto-join.
 
-- Live sync requires supplying an Admin SDK access token with read access to users, groups, and group memberships when triggering the sync. Stored service account JSON does not mint access tokens automatically.
-- Preview mode only describes the selected options and fetches or changes no directory data.
-- Suspended directory accounts and unverified password accounts are skipped.
-- Direct group memberships sync into teams. Teams organize traces within a workspace and do not restrict trace visibility among workspace members.
-- Directory-provisioned accounts link automatically on their first Google Workspace sign-in. Directory sync does not change the active workspace of an already signed-in user and does not remove departed employees automatically.
+### Google Workspace directory sync
 
-## Employee Rollout and Offboarding
+In **Settings**, save your corporate domain, default role, and toggles for auto-provisioning users and syncing Google Groups as teams. A few things to know about how it behaves:
 
-Create scoped enrollment tokens in **Devices** with an expiration window and only the required scopes (`ingest:write`, `config:read`, `command:exec`). Roll out managed macOS fleets with `deploy/mdm/jamf-enroll.sh` and unmanaged Linux or contractor machines with `tracey login --server https://tracey.example.com`. MDM `git_email` is recorded as metadata only and does not link devices to user accounts. See [Workstation Clients](../clients/) for installation and daemon details.
+- **Live sync needs a token**: You supply an Admin SDK access token (with read access to users, groups, and memberships) when triggering a sync. Saved service account JSON does not mint tokens automatically.
+- **Preview mode is dry-only**: It describes what your current settings will do without calling Google or modifying anything.
+- **Skipped accounts**: Suspended directory users and unverified password accounts are skipped.
+- **Teams are organizational**: Direct group memberships sync into teams, which help filter traces — they don't hide traces from other workspace members.
+- **Account linking & departures**: Provisioned accounts link automatically on first Google sign-in. Directory sync won't switch an already signed-in user's workspace, and it won't automatically remove departed employees.
 
-To offboard an employee, remove the user from the organization in Tracey. Removal immediately revokes devices linked to that user through browser approval at `/device` (returning HTTP `403`) and records an organization removal so subsequent directory syncs skip re-enrolling the account until a new invitation is accepted.
+## Rollout and offboarding
 
-Headless and MDM-enrolled devices record `git_email` as metadata only and stay unlinked from user accounts, so removing a user leaves those devices active. During offboarding, separately revoke any MDM-enrolled devices and expire or revoke unused enrollment tokens in **Devices**, then continue to [Operations](../operations/) and [Security](../security/) for backup procedures, audit trails, and hardening.
+Create scoped enrollment tokens in **Devices** with an expiration date and only the scopes you need (`ingest:write`, `config:read`, `command:exec`). Use `deploy/mdm/jamf-enroll.sh` for managed Macs and `tracey login` for unmanaged Linux or contractor machines.
+
+When someone leaves the company:
+
+1. **Remove the user from the organization.** Any device they approved in the browser at `/device` is revoked immediately (receiving HTTP `403`), and future directory syncs won't re-add them unless they accept a fresh invite.
+2. **Revoke MDM / headless devices separately.** Because MDM-enrolled devices only record `git_email` as metadata and aren't tied to a user account, removing a user does **not** revoke those devices. Revoke them in **Devices** and expire any unused enrollment tokens.
+
+Next, check [Operations](../operations/) for backup/restore procedures and [Security & Privacy](../security/) for the trust model.

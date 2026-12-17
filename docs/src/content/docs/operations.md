@@ -1,76 +1,74 @@
 ---
 title: Operations
-description: Maintain Tracey workloads, back up PostgreSQL and S3 safely, manage retention, and diagnose failures.
+description: Background workers, safe PostgreSQL + S3 backups and restores, retention, rate limits, upgrades, and common errors.
 ---
 
-Tracey runs four container roles against PostgreSQL 16 and optional S3-compatible object storage.
+Tracey runs four container roles against PostgreSQL 16 (plus optional S3-compatible object storage):
 
-## Understand background workloads
+- **`migrate`** — One-shot schema migration runner.
+- **`server`** — Serves the web UI and device API on port `8000`, exposes `/up` and `/api/v1/health`, and includes `/app/tracey-server healthcheck`.
+- **`scheduler`** — Runs `/app/tracey-server schedule:work` to enqueue two non-overlapping jobs: `TraceStorage` every minute (payload offloading, session expiration, orphan cleanup) and `SyncModelPricing` every hour (refreshes pricing cache in `/app/storage`).
+- **`worker`** — Runs `/app/tracey-server queue:work` to execute those jobs.
 
-The `migrate` command runs schema migrations as a one-shot task. The `server` process serves the web UI and device API on port `8000` with `/up` and `/api/v1/health` endpoints and an internal `/app/tracey-server healthcheck` command.
+Keep both `worker` and `scheduler` running — without them, S3 offloading, retention cleanup, and pricing refreshes won't run.
 
-The `scheduler` process runs `/app/tracey-server schedule:work`. It enqueues two non-overlapping jobs. `TraceStorage` runs every minute to offload staged payloads, expire old sessions, and remove orphaned objects. `SyncModelPricing` runs hourly to refresh pricing data under `/app/storage`.
+## Backups and restores (especially with S3)
 
-The `worker` process runs `/app/tracey-server queue:work` to execute those queued jobs. Both `worker` and `scheduler` must stay running for retention, S3 offloading, and cleanup to operate.
+When S3 offloading is on, raw payloads move from `trace_events.raw_payload` to object keys under `traces/org-ID/session-ID/`. Before uploading, Tracey registers candidate keys in `trace_object_cleanup` with a 1-hour retry window and removes those rows in the same transaction that publishes `storage_key`. Deleted sessions and replaced events also enqueue dropped keys into `trace_object_cleanup`.
 
-## Back up and restore safely
+Because `CleanObjects` permanently deletes S3 keys listed in `trace_object_cleanup`, **turn on S3 bucket versioning** so deleted objects can be recovered during a point-in-time restore.
 
-When S3 offloading is enabled, raw event payloads move from `trace_events.raw_payload` in PostgreSQL to object keys under `traces/org-ID/session-ID/`. Before uploading objects, Tracey inserts candidate keys into `trace_object_cleanup` with a one-hour retry window and removes those cleanup rows inside the same database transaction that publishes the `storage_key`. Deleting sessions or replacing offloaded events also inserts dropped keys into `trace_object_cleanup`.
-
-Because `CleanObjects` permanently deletes S3 keys listed in `trace_object_cleanup`, coordinate database restores with object storage protection.
-
-Enable bucket versioning on your S3 bucket so deleted objects remain recoverable during a point-in-time restore. Take consistent PostgreSQL backups with `pg_dump` or continuous WAL archiving.
-
-Follow this sequence to restore PostgreSQL without losing offloaded objects.
-
-1. Stop `worker` and `scheduler` so `CleanObjects` and `DrainUploads` cannot modify S3 while restoring.
-2. Stop `server` to prevent new writes during recovery.
-3. Restore the PostgreSQL backup into a clean database.
-4. Inspect `trace_object_cleanup` in the restored database and confirm that keys referenced by live `trace_events` rows still exist in S3.
-5. Start `server`, verify `/api/v1/health`, and then start `worker` and `scheduler`.
+To take a clean Docker Compose backup:
 
 ```bash
 docker compose stop worker scheduler server
 docker compose exec -T postgres pg_dump -U tracey -Fc tracey > tracey-backup.dump
 ```
 
-To verify a Docker Compose deployment after maintenance, confirm container health and check logs on `stderr`.
+To restore PostgreSQL without the worker deleting objects out from under you:
+
+1. Stop `worker` and `scheduler` so `CleanObjects` and `DrainUploads` can't touch S3.
+2. Stop `server` so no new writes land mid-restore.
+3. Restore the PostgreSQL backup into a clean database.
+4. Check `trace_object_cleanup` in the restored DB and verify that keys referenced by live `trace_events` rows still exist in S3.
+5. Start `server`, confirm `/api/v1/health` is green, then start `worker` and `scheduler`.
+
+After maintenance on Docker Compose, check container status and `stderr` logs:
 
 ```bash
 docker compose ps
 docker compose logs --tail=100 server worker scheduler
 ```
 
-## Manage retention and storage cleanup
+## Retention and storage cleanup
 
-Workspace retention is controlled per organization with `retention_days` set to at least `7`. Each minute, `ExpireSessions` deletes up to 100 sessions whose `last_activity_at` is older than the workspace retention window.
+Each organization sets `retention_days` (minimum `7`). Every minute, `ExpireSessions` deletes up to 100 sessions whose `last_activity_at` is past the retention window. Deleting a session cascades to its `trace_events` and queues any offloaded keys in `trace_object_cleanup` for `CleanObjects` to remove from S3 (failed deletes retry after 5 minutes).
 
-Deleting a session cascades to its `trace_events` rows and queues any offloaded object keys in `trace_object_cleanup`. `CleanObjects` removes those objects from S3 and local fallback storage. Failed deletions are retried after five minutes.
+If an S3 upload fails mid-batch, Tracey keeps the inline `raw_payload` in Postgres and leaves the pre-registered key in `trace_object_cleanup` so nothing leaks.
 
-If an S3 upload fails mid-batch, Tracey keeps the inline `raw_payload` in PostgreSQL and leaves the pre-registered key in `trace_object_cleanup` for later removal.
+## Ingestion rate limits
 
-## Tune ingestion rate limits
+Two rate limits protect the ingest API:
 
-Tracey enforces per-device and per-organization ingestion limits via `TRACEY_INGEST_RATE_PER_MIN` (default `180`) and `TRACEY_ORG_INGEST_RATE_PER_MIN` (default `1800`). Exceeding either limit returns HTTP `429` with `Retry-After`, and `X-RateLimit-Limit` headers.
+- `TRACEY_INGEST_RATE_PER_MIN` — per device (default `180`)
+- `TRACEY_ORG_INGEST_RATE_PER_MIN` — per organization (default `1800`)
 
-Each server process allows two concurrent large-batch uploads. Additional large uploads receive HTTP `429` with `{"error":"busy"}` and `Retry-After: 5`.
+Hitting either returns HTTP `429` with `Retry-After` and `X-RateLimit-Limit` headers. Each server process also caps concurrent large-batch uploads at 2, returning `429` with `{"error":"busy"}` and `Retry-After: 5` when saturated.
 
-## Plan Upgrades and Schema Migrations
+## Upgrades and migrations
 
-Take a full PostgreSQL 16 backup before any version upgrade and verify that the dump restores cleanly into an isolated database.
+Always take a PostgreSQL 16 backup before upgrading and verify it restores cleanly.
 
-Schema changes that modify session identity, such as migrating from `org+agent+external` to `org+device+agent+external`, require a maintenance window so mixed versions of `server`, `worker`, and `scheduler` never access the database concurrently. Scale down or stop all application replicas, run the one-shot `migrate` step for the target version, and start `server`, `worker`, and `scheduler` together on the same release image or binary.
+- **Backward-compatible upgrades**: Run the pre-upgrade migration job first, deploy the matching version to `server`, `worker`, and `scheduler`, and check `/up` and `/api/v1/health`.
+- **Breaking schema changes** (for example, changing session identity keys): Schedule a short maintenance window so old and new versions don't hit the database at the same time. Stop all app replicas, run `migrate`, and start `server`, `worker`, and `scheduler` together on the new version.
+- **Rolling back**: Stop the new `server`, `worker`, and `scheduler` instances, restore your pre-upgrade Postgres backup, and restart the previous version.
 
-For backward-compatible rolling upgrades, run the pre-upgrade migration job first, deploy the matching version across `server`, `worker`, and `scheduler`, and confirm `/up` and `/api/v1/health` return success before completing the rollout.
+## Common errors
 
-If an upgrade or migration fails, stop the new `server`, `worker`, and `scheduler` instances, restore the pre-upgrade PostgreSQL 16 backup, and restart the previous release image or binary version.
+Run with `LOG_CHANNEL=stderr` and `LOG_LEVEL=info` when debugging.
 
-## Diagnose common failures
-
-Check `LOG_CHANNEL=stderr` output with `LOG_LEVEL=info` when investigating issues.
-
-- **HTTP `423 Locked` on ingest** indicates the device is paused or the organization `AllowedAgents` policy leaves no enabled agents for that device.
-- **HTTP `403 Forbidden` on ingest or heartbeat** indicates a revoked device token, an insufficient device scope, an agent blocked by `AllowedAgents` (`agent_not_enabled`), or a device user removed from the organization.
-- **HTTP `429 Too Many Requests`** indicates device or organization rate limits or concurrent large-upload saturation.
-- **Stale pricing data across pods** on Kubernetes occurs when `server`, `worker`, and `scheduler` use separate `emptyDir` mounts for `/app/storage`. Configure a shared `ReadWriteMany` PVC as described in [Kubernetes Deployment](../kubernetes/).
-- **Growing `trace_object_cleanup` table** indicates S3 delete failures or missing S3 credentials on the `worker` process. Verify `AWS_BUCKET`, region, endpoint, and IAM permissions.
+- **HTTP `423 Locked` on ingest** — The device is paused, or the org's `AllowedAgents` policy leaves no enabled agents for it.
+- **HTTP `403 Forbidden` on ingest/heartbeat** — Revoked device token, missing token scope, blocked agent (`agent_not_enabled`), or the linked user was removed from the org.
+- **HTTP `429 Too Many Requests`** — Device/org rate limit or concurrent large-upload cap reached.
+- **Stale pricing data across Kubernetes pods** — `server`, `worker`, and `scheduler` aren't sharing `/app/storage` because `storageClaim` is empty (`emptyDir`). Mount a shared `ReadWriteMany` PVC (see [Kubernetes](../kubernetes/)).
+- **Growing `trace_object_cleanup` table** — S3 deletes are failing or `worker` is missing S3 credentials. Check `AWS_BUCKET`, region, endpoint, and IAM permissions.

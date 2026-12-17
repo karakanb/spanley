@@ -1,42 +1,41 @@
 ---
-title: Tracey Documentation
-description: Self-hosted agent trace collection, inspection, and cost tracking for engineering teams.
+title: Tracey
+description: Self-hosted session history, transcript search, and spend tracking for coding agents.
 ---
 
-Tracey collects session transcripts, tool calls, and token usage from coding agents into a PostgreSQL-backed server you operate.
+Tracey collects session transcripts, tool calls, and token usage from coding agents on developer laptops and stores them in a PostgreSQL-backed server you run yourself.
 
-Developers inspect individual tool inputs, outputs, and failures across agent runs. Platform teams track model usage, token spend, and device activity across workspaces.
+If your team uses Claude Code, Codex, Antigravity, OpenCode, or Claude Cowork, Tracey gives you one place to search past sessions, see what tools an agent ran, and understand where token spend is going.
 
-Agent traces may contain raw prompts, source code, tool output, file paths, and credentials. Built-in secret masking is best effort. Every member of a workspace can view all traces in that workspace, and teams serve as organizational filters.
+![Tracey Overview Dashboard](../../assets/screenshots/dashboard.png)
 
-## Start here
-
-- Follow the [Quickstart](./quickstart/) to launch the server with Docker Compose, register the initial owner, and sync your first trace.
-- Configure the CLI and enrollment flow in [Clients](./clients/).
-- Plan fleet rollouts and Jamf packaging in [Enterprise](./enterprise/).
-
-## Deploy and operate
-
-- Run multi-replica workloads on clusters with [Kubernetes](./kubernetes/).
-- Manage upgrades, backups, and health checks in [Operations](./operations/).
-- Review data handling, access boundaries, and HTTPS rules in [Security](./security/).
-- Verify signed binaries and container images in [Releases](./releases/).
-- Build, test, and contribute from source in [Development](./development/).
-
-## How Data Flows
+## How it works
 
 ```text
-Local Coding Agents (JSONL and SQLite logs)
+Local coding agents (JSONL / SQLite logs)
                   |
                   v
-   tracey CLI / Daemon (cursors, best-effort masking)
-                  |  HTTPS (loopback HTTP locally, redirects rejected)
+   tracey CLI / daemon (incremental cursors, secret masking)
+                  |  HTTPS (loopback HTTP allowed locally, no redirects)
                   v
-   Tracey Server (auth, rate limits, deduplication)
+   Tracey server (auth, rate limits, deduplication)
           |                      |
           v                      v
-    PostgreSQL 16     S3-Compatible Storage (optional)
+    PostgreSQL 16     S3 / R2 / MinIO (optional)
           ^
           |
-   Worker and Scheduler (maintenance, pricing)
+   worker + scheduler (offloading, retention, model pricing)
 ```
+
+A lightweight Go daemon watches local agent log directories, tracks file offsets so it only sends new events, runs best-effort secret redaction, and batches uploads to the Tracey server. On the server side, PostgreSQL stores metadata and transcripts (with optional S3-compatible offloading for raw payloads), while a background worker and scheduler handle retention and pricing updates.
+
+## Where to go next
+
+- **[Quickstart](./quickstart/)** — Boot Tracey locally with Docker Compose and sync a synthetic test trace in a few minutes.
+- **[Workstation Clients](./clients/)** — Install the CLI, enroll laptops (self-service or Jamf MDM), and run the background daemon.
+- **[Enterprise Deployment](./enterprise/)** — Put Caddy in front for TLS, hook up S3 storage, and configure Google Workspace SSO or directory sync.
+- **[Kubernetes](./kubernetes/)** — Deploy multi-replica server and worker pods with the Helm chart.
+- **[Operations](./operations/)** — Backups, restores, retention, rate limits, upgrades, and troubleshooting.
+- **[Security & Privacy](./security/)** — Trust boundaries, workspace visibility, device scopes, and secret handling.
+- **[Releases](./releases/)** — Verify Cosign signatures on client binaries, Helm charts, and container images.
+- **[Local Development](./development/)** — Build from source, seed demo data, and run the test suite.

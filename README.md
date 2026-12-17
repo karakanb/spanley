@@ -1,36 +1,61 @@
 # Tracey
 
-Tracey collects, indexes, and serves coding agent traces for engineering teams. It pairs a Go workstation CLI and daemon with a PostgreSQL-backed server for searching sessions across `claude_code`, `claude_cowork`, `antigravity`, `codex`, and `opencode`.
+Self-hosted session history, transcript search, and spend tracking for coding agents.
 
-## Run Locally with Docker Compose
+When an engineering team uses Claude Code, Codex, Antigravity, OpenCode, or Claude Cowork, every session stays buried in local JSONL or SQLite files on individual laptops. Tracey runs a lightweight Go daemon on developer machines and syncs those traces to a PostgreSQL-backed server you control — so you can search past sessions, inspect tool calls, and see where token spend actually goes.
 
-Local evaluation requires Docker Compose v2, `openssl`, and a checkout of this repository. Generate and persist the required secrets in a password manager or secret store before starting the stack.
+![Tracey Overview Dashboard](docs/src/assets/screenshots/dashboard.png)
+
+## What you get
+
+- **Multi-agent collection** — Works out of the box with `claude_code`, `claude_cowork`, `antigravity`, `codex`, and `opencode`.
+- **Searchable transcripts** — Browse sessions by agent, repo, branch, model, or teammate, and inspect prompts, responses, and raw events.
+- **Token & cost visibility** — Track daily activity, cached vs. uncached tokens, tool calls, and estimated spend across agents and models.
+- **Fleet management** — Onboard laptops with browser device login or headless enrollment tokens (including Jamf Pro MDM), scope device permissions, pause collection, or run allowlisted remote actions.
+- **Self-hosted by default** — Single Go binary + PostgreSQL 16, optional S3/R2 payload offloading, Docker Compose for single-host setups, and a Helm chart for Kubernetes.
+
+### Sessions & transcripts
+
+![Tracey Sessions List](docs/src/assets/screenshots/sessions.png)
+
+### Usage & spend analytics
+
+![Tracey Analytics](docs/src/assets/screenshots/analytics.png)
+
+### Enrolled devices
+
+![Tracey Devices](docs/src/assets/screenshots/devices.png)
+
+## Quick start (Docker Compose)
+
+You'll need Docker Compose v2 and `openssl`. Generate the secrets first and keep them somewhere safe (like a `.env` file or password manager) so restarts don't lock you out of your database:
 
 ```bash
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export APP_KEY="base64:$(openssl rand -base64 32)"
 export TRACEY_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
+
 docker compose build server
 docker compose up -d --no-build --wait
 ```
 
-Docker Compose runs `postgres:16`, executes a one-shot `migrate` container, and starts `server`, `worker`, and `scheduler`. By default `APP_URL` is `http://localhost:8000` and the server binds to `127.0.0.1:8000`. Verify readiness with the health endpoints.
+Compose starts PostgreSQL 16, runs migrations, and boots `server`, `worker`, and `scheduler` on `http://localhost:8000` (bound to `127.0.0.1` by default). Check that it's up:
 
 ```bash
 curl -fsS http://localhost:8000/up
 curl -fsS http://localhost:8000/api/v1/health
 ```
 
-Open `http://localhost:8000/register` and create the first workspace owner using `TRACEY_BOOTSTRAP_TOKEN`. Unset `TRACEY_BOOTSTRAP_TOKEN` and recreate the containers afterward so signup remains closed.
+Open `http://localhost:8000/register` and create the first workspace owner using `TRACEY_BOOTSTRAP_TOKEN`. Once that's done, signup closes automatically — unset the bootstrap token and recreate the app containers:
 
 ```bash
 unset TRACEY_BOOTSTRAP_TOKEN
 docker compose up -d --no-build --force-recreate server worker scheduler
 ```
 
-## Inspect Local Sources and Dry-Run
+## Try the CLI safely
 
-Build the Go 1.24 or newer client binary from the repository root and inspect local agent trace files before sending any data. Running a live sync against your default home directory uploads every discovered session on the workstation, so start with `sources` and `--dry-run` to prevent unintentional bulk uploads. To test end-to-end ingestion safely with an isolated synthetic trace, follow [Quickstart](docs/src/content/docs/quickstart.md).
+Build the client binary (requires Go 1.24+) and see what Tracey finds on your machine before uploading anything:
 
 ```bash
 make client-build
@@ -38,26 +63,30 @@ make client-build
 ./bin/tracey sync --dry-run
 ```
 
-## Deploy and Distribute
+> Running `tracey sync` against your default home directory will upload every session it discovers. If you just want to test the pipeline end-to-end without touching your real history, follow the isolated synthetic trace walkthrough in the [Quickstart](docs/src/content/docs/quickstart.md).
 
-- **Container image** Set `TRACEY_IMAGE=ghcr.io/karakanb/tracey:v0.1.0` (example tag) for a published release, run `docker compose pull server postgres`, and start with `docker compose up -d --no-build --wait`. Set `APP_URL` to your HTTPS origin and `SESSION_SECURE_COOKIE=true` for remote deployments.
-- **Kubernetes** Deploy `server`, `worker`, `scheduler`, and a pre-upgrade migration job with the Helm chart in [charts/tracey/](charts/tracey/README.md).
-- **Client installer** After a public release is published, verify and install the CLI to `$HOME/.local/bin` from a trusted checkout using Cosign 3 with `sh server/public/install.sh --version 0.1.0` (example version). Never pipe `curl` to `sh`.
+## Deploying for a team
+
+- **Single host**: Pull a published container image (`TRACEY_IMAGE=ghcr.io/karakanb/tracey:v0.1.0`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Enterprise Deployment](docs/src/content/docs/enterprise.md).
+- **Kubernetes**: Use the Helm chart in [charts/tracey](charts/tracey/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](docs/src/content/docs/kubernetes.md).
+- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.1.0` (requires Cosign 3), or roll out via MDM. See [Workstation Clients](docs/src/content/docs/clients.md).
 
 ## Documentation
 
-Source documentation lives in [docs/src/content/docs/](docs/src/content/docs/index.md) and will publish to `https://karakanb.github.io/tracey/` once GitHub Pages is enabled.
+Full docs live in [docs/src/content/docs/](docs/src/content/docs/index.md) (published at `https://karakanb.github.io/tracey/`):
 
-- [Overview](docs/src/content/docs/index.md) and [Quickstart](docs/src/content/docs/quickstart.md)
-- [Client CLI and Daemon](docs/src/content/docs/clients.md)
-- [Enterprise Enrollment and MDM](docs/src/content/docs/enterprise.md)
-- [Kubernetes Deployment](docs/src/content/docs/kubernetes.md) and [Operations](docs/src/content/docs/operations.md)
-- [Security](docs/src/content/docs/security.md), [Releases](docs/src/content/docs/releases.md), and [Development](docs/src/content/docs/development.md)
+- [Overview](docs/src/content/docs/index.md) & [Quickstart](docs/src/content/docs/quickstart.md)
+- [Workstation Clients](docs/src/content/docs/clients.md)
+- [Enterprise Deployment](docs/src/content/docs/enterprise.md)
+- [Kubernetes](docs/src/content/docs/kubernetes.md) & [Operations](docs/src/content/docs/operations.md)
+- [Security & Privacy](docs/src/content/docs/security.md)
+- [Releases & Verification](docs/src/content/docs/releases.md)
+- [Local Development](docs/src/content/docs/development.md)
 
-## Privacy
+## A note on privacy
 
-Agent traces may contain raw prompts, source code, tool output, file paths, and credentials. Secret masking is best effort. Every member of a workspace can view all traces in that workspace, and teams act as organizational filters.
+Coding agent traces contain whatever was in the session — prompts, code snippets, file paths, command output, and sometimes secrets that happened to be printed in a terminal. Tracey includes best-effort secret redaction, but you should treat your Tracey database and S3 bucket with the same care as your source code. Within a workspace, all members can view all traces (teams are used for organization and filtering, not access isolation).
 
 ## License
 
-Tracey is licensed under the Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms and attribution notices.
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,20 +1,20 @@
 ---
 title: Kubernetes Deployment
-description: Deploy Tracey on Kubernetes with Helm, external PostgreSQL over TLS, Ingress, and S3 object storage.
+description: Deploy Tracey on Kubernetes with the Helm chart, external PostgreSQL over TLS, Ingress, and S3 storage.
 ---
 
-The Helm chart in `charts/tracey` deploys the Tracey HTTP server, queue worker, scheduler, and a database migration hook on Kubernetes 1.25 or newer. You provide PostgreSQL 16, DNS, TLS certificates, and an Ingress controller.
+The Helm chart in `charts/tracey` deploys the Tracey HTTP server, queue worker, scheduler, and a pre-upgrade migration Job on Kubernetes 1.25+. You bring your own PostgreSQL 16 database, DNS, TLS certs, and Ingress controller.
 
-## Create the environment Secret
+## 1. Create the environment Secret
 
-Store application keys, database credentials, and object storage credentials in a precreated Kubernetes Secret. Generate random secrets with `openssl` and write a local manifest outside version control.
+Generate `APP_KEY` and `TRACEY_BOOTSTRAP_TOKEN`:
 
 ```bash
 export APP_KEY="base64:$(openssl rand -base64 32)"
 export TRACEY_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
 ```
 
-Save the Secret manifest to `tracey-env.yaml` with `chmod 600 tracey-env.yaml`. Use TLS for external PostgreSQL connections.
+Write a local Secret manifest (`tracey-env.yaml`, `chmod 600`, kept out of git) pointing at your PostgreSQL 16 instance over TLS:
 
 ```yaml
 apiVersion: v1
@@ -31,16 +31,16 @@ stringData:
   AWS_SECRET_ACCESS_KEY: "REPLACE_WITH_SECRET_KEY"
 ```
 
-Apply the namespace and Secret from the file.
+Create the namespace and apply the Secret:
 
 ```bash
 kubectl create namespace tracey
 kubectl apply -f tracey-env.yaml
 ```
 
-## Configure Helm values
+## 2. Configure Helm values
 
-Create `values-prod.yaml` with your HTTPS origin, Secret name, Ingress TLS secret, and managed S3 settings. The chart requires `appUrl` to be an HTTPS origin and requires `ingress.tlsSecret` when Ingress is enabled.
+Create `values-prod.yaml`. The chart requires `appUrl` to be HTTPS and requires `ingress.tlsSecret` whenever Ingress is enabled.
 
 ```yaml
 image:
@@ -72,13 +72,11 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
 ```
 
-The tag `v0.1.0` is an example. For immutable deployments, set `image.digest` to a verified `sha256` digest from a published release.
+If you want immutable deploys, pin `image.digest` to the verified `sha256` digest from the release.
 
-## Install and run migrations
+## 3. Install and run migrations
 
-When `migrate` is `true`, Helm runs a `pre-install` and `pre-upgrade` Job that executes `/app/tracey-server migrate --force` with `backoffLimit: 1` and `activeDeadlineSeconds: 900`. Successful migration jobs are deleted automatically by the hook policy.
-
-Install from a trusted repository checkout or from a verified chart `.tgz` release asset.
+With `migrate: true`, Helm runs a `pre-install` / `pre-upgrade` Job executing `/app/tracey-server migrate --force` (`backoffLimit: 1`, `activeDeadlineSeconds: 900`). Successful jobs are cleaned up automatically.
 
 ```bash
 helm upgrade --install tracey ./charts/tracey \
@@ -87,9 +85,9 @@ helm upgrade --install tracey ./charts/tracey \
   --wait --timeout 10m
 ```
 
-## Verify the deployment
+## 4. Verify and lock down bootstrap signup
 
-Check that all workloads are ready and that the health endpoints respond over HTTPS.
+Check rollout status and health endpoints:
 
 ```bash
 kubectl -n tracey rollout status deployment/tracey-tracey-server
@@ -99,18 +97,21 @@ curl -fsS https://tracey.example.com/up
 curl -fsS https://tracey.example.com/api/v1/health
 ```
 
-The `/api/v1/health` endpoint returns JSON containing `"status":"ok"` and `"service":"tracey"`.
+`/api/v1/health` returns JSON with `"status":"ok"` and `"service":"tracey"`.
 
-Create the first workspace owner at `https://tracey.example.com/register` using `TRACEY_BOOTSTRAP_TOKEN`. Remove `TRACEY_BOOTSTRAP_TOKEN` from `tracey-env.yaml`, re-apply the Secret, and restart the workloads so the token is no longer present in pod environments.
+Create the first workspace owner at `https://tracey.example.com/register` using `TRACEY_BOOTSTRAP_TOKEN`. Then remove `TRACEY_BOOTSTRAP_TOKEN` from `tracey-env.yaml`, re-apply the Secret, and restart the deployments so the token is gone from pod environments:
 
 ```bash
 kubectl apply -f tracey-env.yaml
-kubectl -n tracey rollout restart deployment/tracey-tracey-server deployment/tracey-tracey-worker deployment/tracey-tracey-scheduler
+kubectl -n tracey rollout restart \
+  deployment/tracey-tracey-server \
+  deployment/tracey-tracey-worker \
+  deployment/tracey-tracey-scheduler
 ```
 
-## Upgrade a release
+## Upgrading
 
-Review [Operations](../operations/) before upgrading so PostgreSQL backups are current. Update the image tag or digest in `values-prod.yaml` and run `helm upgrade`.
+Take a fresh Postgres backup first (see [Operations](../operations/)), bump `image.tag` or `image.digest` in `values-prod.yaml`, and run:
 
 ```bash
 helm upgrade tracey ./charts/tracey \
@@ -119,8 +120,8 @@ helm upgrade tracey ./charts/tracey \
   --wait --timeout 10m
 ```
 
-## Operational limits
+## Things to keep in mind
 
-By default, `storageClaim` is empty and each pod mounts a separate `emptyDir` at `/app/storage`. Separate server, worker, and scheduler pods do not share the model pricing refresh cache or local storage fallback when using `emptyDir`. Provision an existing `ReadWriteMany` PersistentVolumeClaim and set `storageClaim` so all pods share `/app/storage`.
-
-The scheduler Deployment is fixed at one replica with a `Recreate` strategy. All pods disable service account token automounting, run as UID and GID `10001` with a read-only root filesystem, drop all Linux capabilities, and use the `RuntimeDefault` seccomp profile.
+- **Shared storage (`/app/storage`)**: If `storageClaim` is empty, each pod gets its own `emptyDir` at `/app/storage`, which means the server, worker, and scheduler won't share the model pricing cache or local storage fallback. Provision a `ReadWriteMany` PVC and set `storageClaim` in production.
+- **Scheduler**: Fixed at 1 replica with a `Recreate` strategy so scheduled jobs don't double-enqueue.
+- **Pod security**: All pods disable service account token automounting, run as UID/GID `10001` with a read-only root filesystem, drop all Linux capabilities, and use the `RuntimeDefault` seccomp profile.

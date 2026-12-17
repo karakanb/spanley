@@ -1,25 +1,25 @@
 ---
 title: Releases and Verification
-description: Verify signed Tracey client binaries, checksums, Helm charts, and container images, and follow the maintainer release checklist.
+description: Install and verify Cosign-signed client binaries, Helm charts, and container images.
 ---
 
-Tracey release workflows publish signed client binaries, Helm chart archives, checksum manifests, and multi-architecture container images from `main`. All version numbers below such as `v0.1.0` are examples. Verify the exact tag you intend to deploy from the GitHub Releases page once releases are published.
+Release builds publish signed client binaries, the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/tracey/releases) page for the latest tag — `0.1.0` below is an example.
 
-## Install a verified client binary
+## Installing a verified client binary
 
-Run the public installer from a trusted local checkout of the repository. Never pipe a remote URL directly into `sh`. The script requires Cosign 3, downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `tracey` into `$HOME/.local/bin`.
+Run the installer script from a local checkout (rather than piping `curl` into `sh`). It requires Cosign 3, downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `tracey` to `$HOME/.local/bin`:
 
 ```bash
 sh server/public/install.sh --version 0.1.0
 ```
 
-Pass `--dir /usr/local/bin` to choose a different absolute installation directory.
+Use `--dir /usr/local/bin` to install somewhere else.
 
-## Verify release artifacts manually
+## Verifying release artifacts manually
 
-Public stable `vX.Y.Z` tags are signed by `.github/workflows/release.yml` using Cosign 3 keyless signing. Each client binary, the Helm chart `.tgz`, and `SHA256SUMS` has an individual `.sigstore.json` bundle.
+Stable `vX.Y.Z` releases are signed by `.github/workflows/release.yml` using Cosign 3 keyless signing. Every binary, the Helm chart archive, and `SHA256SUMS` ships with a matching `.sigstore.json` bundle.
 
-Verify a client binary directly with Cosign 3.
+Verify a client binary:
 
 ```bash
 VERSION=0.1.0
@@ -33,7 +33,7 @@ cosign verify-blob \
   "${ASSET}"
 ```
 
-Verify the `SHA256SUMS` manifest signature and then validate downloaded files against it.
+Verify `SHA256SUMS` and check downloaded files against it:
 
 ```bash
 cosign verify-blob \
@@ -45,7 +45,7 @@ cosign verify-blob \
 grep "  ${ASSET}$" SHA256SUMS | shasum -a 256 -c -
 ```
 
-Verify the Helm chart archive before running `helm upgrade`.
+Verify the Helm chart archive:
 
 ```bash
 cosign verify-blob \
@@ -55,9 +55,9 @@ cosign verify-blob \
   "tracey-${VERSION}.tgz"
 ```
 
-## Verify container images
+## Verifying container images
 
-Public releases publish multi-architecture (`linux/amd64` and `linux/arm64`) server images to `ghcr.io/karakanb/tracey:vX.Y.Z` and sign them by digest. Resolve the manifest digest and verify the signature with Cosign 3.
+Resolve the manifest digest for `ghcr.io/karakanb/tracey:vX.Y.Z` and verify it with Cosign 3:
 
 ```bash
 DIGEST=$(docker buildx imagetools inspect ghcr.io/karakanb/tracey:v0.1.0 --format '{{json .Manifest.Digest}}' | tr -d '"')
@@ -68,7 +68,7 @@ cosign verify \
   "ghcr.io/karakanb/tracey@${DIGEST}"
 ```
 
-To deploy a published image with Docker Compose, set `TRACEY_IMAGE` before pulling and starting services.
+To run a published image with Docker Compose:
 
 ```bash
 export TRACEY_IMAGE="ghcr.io/karakanb/tracey:v0.1.0"
@@ -76,21 +76,20 @@ docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```
 
-## Rehearsal tags and release limitations
+## Signing caveats
 
-Private release candidate tags such as `v0.1.0-rc.1` are signed with an ephemeral test key (`rehearsal.pub`) offline so private metadata is never submitted to public Sigstore services. Rehearsal assets are for pipeline testing only and must never be used in production.
+- **No Apple notarization or Windows Authenticode**: Client binaries rely on Cosign signatures rather than macOS notarization or Windows Authenticode certificates.
+- **Rehearsal tags (`vX.Y.Z-rc.N`)**: Pre-release pipeline test tags are signed offline with an ephemeral test key (`rehearsal.pub`) so test metadata stays out of public Sigstore logs. Don't deploy rehearsal assets in production.
 
-Tracey client binaries do not include native Apple notarization on macOS or Windows Authenticode code signing. The Helm chart is distributed as a `.tgz` asset on GitHub Releases.
+## Maintainer checklist (going public)
 
-## Activate public distribution
+Before cutting the first public stable tag on GitHub:
 
-Complete these repository controls when switching `karakanb/tracey` from private to public, before cutting the first stable tag.
+1. Protect `main` and `v*` tag rules so only maintainers can push or delete release tags (Cosign keyless signatures bind directly to `.github/workflows/release.yml@refs/tags/vX.Y.Z`).
+2. Add a `release` GitHub environment with required reviewers so stable tags wait for manual approval before signing.
+3. Clean up any old private workflow runs, rehearsal releases, or test container images you don't want public.
+4. Set GitHub Pages to deploy from GitHub Actions and trigger a manual workflow dispatch to publish `https://karakanb.github.io/tracey/`.
+5. Check GHCR package visibility separately — making a repo public doesn't automatically make its container packages public.
+6. Enable GitHub private vulnerability reporting under the repository's Security tab.
 
-1. Protect `main` and restrict `v*` tag rules so only maintainers can push or delete release tags. Because Cosign 3 keyless signatures bind to `.github/workflows/release.yml` at `refs/tags/vX.Y.Z`, protecting `main`, workflow files, and `v*` tags directly protects the release signing identity.
-2. Create a GitHub environment named `release` with required human reviewers so stable tags wait for explicit approval before signing and publishing.
-3. Audit prior private workflow runs, rehearsal releases, and container images, then decide what to delete before making the repository public. Private `vX.Y.Z-rc.N` rehearsal artifacts use ephemeral keys and stay out of production.
-4. Set GitHub Pages to deploy from GitHub Actions, then trigger a manual workflow dispatch to publish `https://karakanb.github.io/tracey/` without waiting for a new commit on `main`.
-5. Review GHCR package visibility and permissions independently of the repository, because changing repository visibility does not automatically update container package access.
-6. Enable GitHub private vulnerability reporting after the repository is public if your security process uses it.
-
-If a release workflow fails after creating a draft release or uploading partial assets, remove the incomplete draft, fix the underlying issue on `main`, and tag a new version. Verify that the published GitHub Release contains all client binaries, the Helm chart archive, `SHA256SUMS`, and matching `.sigstore.json` bundles, and that `https://karakanb.github.io/tracey/` loads cleanly.
+If a release workflow fails mid-run, delete the incomplete draft release, fix the issue on `main`, and cut a new tag.
