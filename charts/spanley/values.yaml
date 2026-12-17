@@ -1,0 +1,24 @@
+image:
+  repository: ghcr.io/karakanb/spanley
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+appUrl: https://spanley.example.com
+existingSecret: spanley-env
+serverReplicas: 1
+workerReplicas: 1
+migrate: true
+storageClaim: ""
+extraEnv: {}
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tlsSecret: ""

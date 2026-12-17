@@ -1,0 +1,116 @@
+---
+title: Workstation Clients
+description: Install, enroll, and run the Spanley CLI and background daemon on developer laptops.
+---
+
+The `spanley` CLI finds local coding agent logs, tracks where it left off with per-file cursors, redacts obvious secrets on a best-effort basis, and batches new events to your Spanley server.
+
+## Installing the CLI
+
+Build from source:
+
+```bash
+make client-build
+./bin/spanley version
+```
+
+Or install a signed release binary into `$HOME/.local/bin` using the installer script in the repo (requires Cosign 3 to verify the signature before installing):
+
+```bash
+sh server/public/install.sh --version 0.1.0
+```
+
+Note that release binaries aren't Apple-notarized or Windows Authenticode-signed yet — verification is handled via Cosign keyless signatures instead. See [Releases](../releases/) if you want to verify artifacts by hand.
+
+## Enrolling a machine
+
+The CLI requires HTTPS for any non-loopback server and rejects HTTP redirects. Plain HTTP only works against `localhost` / `127.0.0.1` for local dev.
+
+### Browser login (most developers)
+
+```bash
+spanley login --server https://spanley.example.com
+```
+
+Add `--no-browser` on headless machines or over SSH. By default this requests `ingest:write,config:read,command:exec` and writes the device token to `~/.config/spanley/config.json` with `0600` permissions.
+
+### Headless / enrollment token
+
+For CI boxes, cloud dev environments, or scripted installs, create an enrollment token in **Devices** and pass it over stdin (or `SPANLEY_ENROLL_TOKEN`) so it doesn't show up in `ps`:
+
+```bash
+printf '%s\n' "$SPANLEY_ENROLL_TOKEN" | spanley enroll --server https://spanley.example.com --token-stdin
+```
+
+You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata — it doesn't link the device to a user account.
+
+### Jamf Pro (macOS fleet rollout)
+
+Deploy the verified `spanley` binary as a root-owned MDM payload at `/usr/local/bin/spanley` (executable, owned by root, not a symlink). Then run `deploy/mdm/jamf-enroll.sh` from Jamf Pro with:
+
+- **Parameter 4**: Your HTTPS server URL
+- **Parameter 5**: The organization enrollment token
+
+The script finds the active console user, enrolls under that user via `--token-stdin` if `~/.config/spanley/config.json` doesn't already exist, clears the token variable, and installs the user LaunchAgent.
+
+## Running the background daemon
+
+On macOS and Linux, install the user service so Spanley syncs automatically in the background:
+
+```bash
+spanley install-service
+```
+
+This creates a macOS LaunchAgent (`~/Library/LaunchAgents/dev.spanley.daemon.plist`) or a Linux `systemd --user` unit. Remove it anytime with `spanley uninstall-service`.
+
+On Windows, run the daemon in the foreground or under your process supervisor of choice:
+
+```bash
+spanley daemon --log-file C:\Users\alice\spanley.log
+```
+
+`--log-file` rotates automatically at 10 MB and keeps 3 files.
+
+## Where Spanley looks for logs
+
+| Agent | Default paths | Format |
+| --- | --- | --- |
+| `claude_code` | `~/.claude/projects/**/*.jsonl` | JSONL |
+| `claude_cowork` | `~/Library/Application Support/Claude/local-agent-mode-sessions` and `~/Library/Application Support/Claude/claude-code-sessions` (macOS), `~/.config/Claude/local-agent-mode-sessions` (Linux), `%APPDATA%\Claude\local-agent-mode-sessions` (Windows) | `audit.jsonl`, `*.jsonl` |
+| `antigravity` | `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl` and `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | JSONL |
+| `codex` | `~/.codex/sessions/**/*.jsonl` and `~/.codex/archived_sessions/**/*.jsonl` | JSONL |
+| `opencode` | `~/.local/share/opencode/opencode.db` | Read-only SQLite (v1 & v2) |
+
+Config lives at `~/.config/spanley/config.json` (override with `SPANLEY_CONFIG` or `--config`) and cursor state lives at `~/.local/share/spanley/state.json` (`SPANLEY_STATE` or `--state`).
+
+## Filtering, dry runs, and limits
+
+Check what Spanley finds on disk before syncing:
+
+```bash
+spanley sources          # human-readable summary
+spanley sources --json   # machine-readable paths and sizes
+spanley sync --dry-run   # parse locally without uploading
+```
+
+If you have a huge backlog, chip away at it with `--agents`, `--max-files`, and `--max-events`:
+
+```bash
+spanley sync --agents codex,claude_code --max-files 20 --max-events 500
+```
+
+A few guardrails built into the client and server:
+
+- **Per-line cap**: JSONL collectors skip lines larger than 64 MiB.
+- **Rate limits**: The server defaults to 180 ingest requests/min per device (`SPANLEY_INGEST_RATE_PER_MIN`) and 1,800/min per org (`SPANLEY_ORG_INGEST_RATE_PER_MIN`), returning `429` with `Retry-After` when hit.
+- **Remote actions**: Devices with `command:exec` only run five allowlisted actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`) under a 5-minute delivery lease.
+- **Session identity**: Sessions are keyed by `(org, device, agent, external_session_id)`. Re-enrolling a laptop gives it a new device ID, which can split an in-progress session across two device records.
+
+## Troubleshooting
+
+Start with `spanley status`. It shows the server URL, org, device ID, watched agents, cursor count, and whether the connection is `HEALTHY`.
+
+- **Destination mismatch error**: Your `state.json` cursor file is tied to a different server URL or org. Point back to the original config or pass a separate `--state` file.
+- **Corrupt state warning**: If `state.json` can't be parsed, Spanley moves it aside to a timestamped `.corrupt-*` file and resyncs cleanly (the server deduplicates events).
+- **Collection is paused**: Either the device was paused in the UI, or none of the device's watched agents overlap with the org's allowed agents.
+- **HTTP 403 Forbidden**: Usually means the device token was revoked, it lacks a required scope (`ingest:write`, `config:read`, `command:exec`), or the linked user was removed from the org. Check `spanley status` and server audit logs before wiping `~/.config/spanley/config.json` and re-enrolling, since re-enrolling creates a new device ID.

@@ -49,7 +49,7 @@ export default function Dashboard({
     recentSessions,
     appUrl,
 }: DashboardProps) {
-    const loginCmd = `tracey login --server ${appUrl}`;
+    const loginCmd = `spanley login --server ${appUrl}`;
     const totalAgentSessions = Math.max(
         1,
         agentBreakdown.reduce((sum, a) => sum + a.sessions, 0),

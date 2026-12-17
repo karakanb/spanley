@@ -21,7 +21,7 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 // FilterQuery is shared by the list, bulk export and detail pages. List filters accept
@@ -98,7 +98,7 @@ func splitIDs(v string) []int64 {
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -201,7 +201,7 @@ type HydratedEvent struct {
 
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -246,7 +246,7 @@ func Show(r *web.Request) *web.Response {
 
 func Export(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -266,7 +266,7 @@ func Export(r *web.Request) *web.Response {
 	}
 
 	// Load only identifiers and sizes up front so each page can respect a byte budget.
-	refs, err := db.Select[tracey.EventRef](r, `
+	refs, err := db.Select[spanley.EventRef](r, `
 		select id, raw_bytes from trace_events
 		where trace_session_id = ? and organization_id = ?
 		order by sequence, id
@@ -285,12 +285,12 @@ func Export(r *web.Request) *web.Response {
 		format = "json"
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "session.exported", "trace_session", strconv.FormatInt(session.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "session.exported", "trace_session", strconv.FormatInt(session.ID, 10), map[string]any{
 		"format": format,
 		"events": len(refs),
 	}, r.IP())
 
-	baseName := fmt.Sprintf("tracey-%s-%d", session.AgentType, session.ID)
+	baseName := fmt.Sprintf("spanley-%s-%d", session.AgentType, session.ID)
 	each := func(fn func(ev *models.TraceEvent) error) error {
 		return eachEvent(r, org.ID, session.ID, refs, fn)
 	}
@@ -436,12 +436,12 @@ func Export(r *web.Request) *web.Response {
 const exportPage = 200
 
 // eachEvent loads the events with the given ids a page at a time and passes them to fn in the ids' order.
-func eachEvent(ctx context.Context, orgID, sessionID int64, refs []tracey.EventRef, fn func(ev *models.TraceEvent) error) error {
+func eachEvent(ctx context.Context, orgID, sessionID int64, refs []spanley.EventRef, fn func(ev *models.TraceEvent) error) error {
 	for len(refs) > 0 {
 		page := make([]int64, 0, min(exportPage, len(refs)))
 		var size int64
 		for _, ref := range refs {
-			if len(page) == exportPage || len(page) > 0 && size+ref.RawBytes > tracey.EventPageBytes {
+			if len(page) == exportPage || len(page) > 0 && size+ref.RawBytes > spanley.EventPageBytes {
 				break
 			}
 			page = append(page, ref.ID)
@@ -469,7 +469,7 @@ func eachEvent(ctx context.Context, orgID, sessionID int64, refs []tracey.EventR
 
 func BulkExport(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -488,9 +488,9 @@ func BulkExport(r *web.Request) *web.Response {
 	if strings.EqualFold(strings.TrimSpace(filters.Format), "json") {
 		format = "json"
 	}
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "sessions.exported", "organization", strconv.FormatInt(org.ID, 10), map[string]any{"format": format, "sessions": len(ids)}, r.IP())
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "sessions.exported", "organization", strconv.FormatInt(org.ID, 10), map[string]any{"format": format, "sessions": len(ids)}, r.IP())
 
-	return web.StreamDownload("tracey-sessions."+format, func(w io.Writer) error {
+	return web.StreamDownload("spanley-sessions."+format, func(w io.Writer) error {
 		bw := bufio.NewWriter(w)
 		cw := csv.NewWriter(bw)
 		enc := json.NewEncoder(bw)
@@ -575,7 +575,7 @@ func writeCSV(w *csv.Writer, fields []string) error {
 
 func Destroy(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -600,7 +600,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "session.deleted", "trace_session", strconv.FormatInt(id, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "session.deleted", "trace_session", strconv.FormatInt(id, 10), map[string]any{
 		"agent_type": session.AgentType,
 	}, r.IP())
 

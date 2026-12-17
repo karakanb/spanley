@@ -1,5 +1,5 @@
 {
-  "name": "tracey-browser-check",
+  "name": "spanley-browser-check",
   "private": true,
   "type": "module",
   "dependencies": { "playwright-core": "1.66.0" }

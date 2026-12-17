@@ -14,7 +14,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/tests"
-	"app/tracey"
+	"app/spanley"
 )
 
 const testCatalogue = `{
@@ -34,7 +34,7 @@ const testCatalogue = `{
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 func TestCatalogueMatchesHowAgentsNameModels(t *testing.T) {
-	c, err := tracey.ParseCatalogue([]byte(testCatalogue))
+	c, err := spanley.ParseCatalogue([]byte(testCatalogue))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestIngestPricesEachEventAndRepricingFollowsTheCatalogue(t *testing.T) {
 	ctx := client.Context()
 
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(ctx, &user, "Pricing Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(ctx, &user, "Pricing Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,14 +82,14 @@ func TestIngestPricesEachEventAndRepricingFollowsTheCatalogue(t *testing.T) {
 		d.UserID = &user.ID
 	})
 
-	store := tracey.NewTraceStore("s3", false)
-	_, err = tracey.IngestBatch(ctx, store, services.From(ctx).Pricing, org, &dev, tracey.IngestBatchRequest{
-		Sessions: []tracey.IngestSessionInput{{
+	store := spanley.NewTraceStore("s3", false)
+	_, err = spanley.IngestBatch(ctx, store, services.From(ctx).Pricing, org, &dev, spanley.IngestBatchRequest{
+		Sessions: []spanley.IngestSessionInput{{
 			AgentType:         models.AgentClaudeCode,
 			ExternalSessionID: "priced",
 			SourcePath:        "/tmp/priced.jsonl",
 			ModelName:         "claude-opus-5-5",
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "off:0", EventType: "assistant_message", Model: "claude-opus-5-5", OutputTokens: 1_000_000, RawPayload: []byte(`{}`)},
 				{EventKey: "off:1", EventType: "assistant_message", Model: "claude-haiku-5-5", OutputTokens: 1_000_000, RawPayload: []byte(`{}`)},
 				{EventKey: "off:2", EventType: "assistant_message", Model: "mystery-model", OutputTokens: 1_000_000, RawPayload: []byte(`{}`)},
@@ -122,10 +122,10 @@ func TestIngestPricesEachEventAndRepricingFollowsTheCatalogue(t *testing.T) {
 	if got := session.EstimatedCostUSD.Float64(); !near(got, 14) {
 		t.Fatalf("session cost after re-pricing = %v, want 14", got)
 	}
-	client.Disk("local").AssertExists(tracey.PricingCachePath)
+	client.Disk("local").AssertExists(spanley.PricingCachePath)
 
 	// The next hourly run fetches the same prices again and leaves stored costs alone.
-	if res, err := tracey.SyncPricing(ctx, services.From(ctx).Pricing, 0, false); err != nil || res != nil {
+	if res, err := spanley.SyncPricing(ctx, services.From(ctx).Pricing, 0, false); err != nil || res != nil {
 		t.Fatalf("expected no re-pricing, got %+v, %v", res, err)
 	}
 }
@@ -140,7 +140,7 @@ func TestRepricingRewritesOnlyEventsWhoseModelsPriceChanged(t *testing.T) {
 	ctx := client.Context()
 
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(ctx, &user, "Diff Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(ctx, &user, "Diff Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,13 +149,13 @@ func TestRepricingRewritesOnlyEventsWhoseModelsPriceChanged(t *testing.T) {
 		d.UserID = &user.ID
 	})
 	pricing := services.From(ctx).Pricing
-	store := tracey.NewTraceStore("s3", false)
-	_, err = tracey.IngestBatch(ctx, store, pricing, org, &dev, tracey.IngestBatchRequest{
-		Sessions: []tracey.IngestSessionInput{
-			{AgentType: models.AgentClaudeCode, ExternalSessionID: "opus", SourcePath: "/tmp/a.jsonl", Events: []tracey.IngestEventInput{
+	store := spanley.NewTraceStore("s3", false)
+	_, err = spanley.IngestBatch(ctx, store, pricing, org, &dev, spanley.IngestBatchRequest{
+		Sessions: []spanley.IngestSessionInput{
+			{AgentType: models.AgentClaudeCode, ExternalSessionID: "opus", SourcePath: "/tmp/a.jsonl", Events: []spanley.IngestEventInput{
 				{EventKey: "off:0", Model: "claude-opus-5-5", OutputTokens: 1_000_000, RawPayload: []byte(`{}`)},
 			}},
-			{AgentType: models.AgentClaudeCode, ExternalSessionID: "haiku", SourcePath: "/tmp/b.jsonl", Events: []tracey.IngestEventInput{
+			{AgentType: models.AgentClaudeCode, ExternalSessionID: "haiku", SourcePath: "/tmp/b.jsonl", Events: []spanley.IngestEventInput{
 				{EventKey: "off:0", Model: "claude-haiku-5-5", OutputTokens: 1_000_000, RawPayload: []byte(`{}`)},
 			}},
 		},
@@ -170,7 +170,7 @@ func TestRepricingRewritesOnlyEventsWhoseModelsPriceChanged(t *testing.T) {
 			"claude-haiku-5-5": {"cost": {"input": 0.1, "output": 0.5}}}}}`)
 	}
 	httpclienttest.New(client).Respond("models.dev/api.json", httpclienttest.NewSequence(catalogue("20"), catalogue("10")))
-	if _, err := tracey.SyncPricing(ctx, pricing, 0, false); err != nil {
+	if _, err := spanley.SyncPricing(ctx, pricing, 0, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -184,7 +184,7 @@ func TestRepricingRewritesOnlyEventsWhoseModelsPriceChanged(t *testing.T) {
 	}
 	haikuAt, opusAt := location("claude-haiku-5-5"), location("claude-opus-5-5")
 
-	res, err := tracey.SyncPricing(ctx, pricing, 0, false)
+	res, err := spanley.SyncPricing(ctx, pricing, 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}

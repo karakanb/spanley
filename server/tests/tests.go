@@ -13,8 +13,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.Env(map[string]string{
 			"APP_ENV":                 "testing",
 			"AWS_BUCKET":              "",
-			"TRACEY_BOOTSTRAP_TOKEN":  "",
-			"TRACEY_VERIFIED_DOMAINS": "",
+			"SPANLEY_BOOTSTRAP_TOKEN":  "",
+			"SPANLEY_VERIFIED_DOMAINS": "",
 			"APP_DEBUG":               "true",
 			"BCRYPT_ROUNDS":           "4",
 			"BROADCAST_CONNECTION":    "discard",

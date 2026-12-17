@@ -24,12 +24,12 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -101,7 +101,7 @@ func (f *InviteForm) Rules() validation.Rules {
 
 func StoreInvite(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -134,7 +134,7 @@ func StoreInvite(r *web.Request) *web.Response {
 			continue
 		}
 
-		tok, err := tracey.GenerateHex(24)
+		tok, err := spanley.GenerateHex(24)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -159,7 +159,7 @@ func StoreInvite(r *web.Request) *web.Response {
 		return web.Invalid("emails", "Please enter at least one valid email address.")
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "invite.created", "organization_invitation", fmt.Sprintf("%d", created), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "invite.created", "organization_invitation", fmt.Sprintf("%d", created), map[string]any{
 		"count": created,
 		"role":  form.Role,
 	}, r.IP())
@@ -175,7 +175,7 @@ func StoreInvite(r *web.Request) *web.Response {
 
 func RevokeInvite(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -249,12 +249,12 @@ func SendCode(r *web.Request) *web.Response {
 	if _, err = rate.Attempt(r, "invite-mail:"+inv.Email, rate.PerMinute(2)); err != nil {
 		return web.Fail(err)
 	}
-	code, err := tracey.GenerateHex(8)
+	code, err := spanley.GenerateHex(8)
 	if err != nil {
 		return web.Fail(err)
 	}
 	n, err := db.Table("organization_invitations").WhereEq("id", inv.ID).WhereNull("accepted_at").Update(r, db.Values{
-		"verification_hash": tracey.HashToken(code), "verification_expires_at": time.Now().UTC().Add(15 * time.Minute),
+		"verification_hash": spanley.HashToken(code), "verification_expires_at": time.Now().UTC().Add(15 * time.Minute),
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -263,8 +263,8 @@ func SendCode(r *web.Request) *web.Response {
 		return web.Abort(http.StatusGone)
 	}
 	if err = laravelmail.To(laravelmail.Addr(inv.Email)).Send(r, laravelmail.Message{
-		Subject: "Confirm your Tracey invitation",
-		Text:    "Your Tracey verification code expires in 15 minutes. Only enter it on Tracey.\n\n" + code,
+		Subject: "Confirm your Spanley invitation",
+		Text:    "Your Spanley verification code expires in 15 minutes. Only enter it on Spanley.\n\n" + code,
 	}); err != nil {
 		return web.Fail(err)
 	}
@@ -305,7 +305,7 @@ func AcceptInvite(r *web.Request) *web.Response {
 		if _, err := rate.Attempt(r, fmt.Sprintf("invite-confirm:%d", inv.ID), rate.PerMinute(8)); err != nil {
 			return web.Fail(err)
 		}
-		if inv.VerificationHash == nil || inv.VerificationExpiresAt == nil || !time.Now().UTC().Before(*inv.VerificationExpiresAt) || subtle.ConstantTimeCompare([]byte(tracey.HashToken(form.Code)), []byte(*inv.VerificationHash)) != 1 {
+		if inv.VerificationHash == nil || inv.VerificationExpiresAt == nil || !time.Now().UTC().Before(*inv.VerificationExpiresAt) || subtle.ConstantTimeCompare([]byte(spanley.HashToken(form.Code)), []byte(*inv.VerificationHash)) != 1 {
 			return web.Invalid("code", "Request a code and enter it within 15 minutes.")
 		}
 	}
@@ -344,7 +344,7 @@ func AcceptInvite(r *web.Request) *web.Response {
 		if _, err := db.Exec(ctx, "delete from organization_removals where organization_id=? and user_id=?", inv.OrganizationID, user.ID); err != nil {
 			return err
 		}
-		if _, err := tracey.AddMemberToOrganization(ctx, inv.Organization, user, inv.Role, nil, nil, nil); err != nil {
+		if _, err := spanley.AddMemberToOrganization(ctx, inv.Organization, user, inv.Role, nil, nil, nil); err != nil {
 			return err
 		}
 		if inv.TeamID != nil {
@@ -365,7 +365,7 @@ func AcceptInvite(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	tracey.RecordAudit(r, inv.OrganizationID, &user.ID, nil, "invite.accepted", "organization_invitation", strconv.FormatInt(inv.ID, 10), map[string]any{"email": inv.Email, "role": inv.Role}, r.IP())
+	spanley.RecordAudit(r, inv.OrganizationID, &user.ID, nil, "invite.accepted", "organization_invitation", strconv.FormatInt(inv.ID, 10), map[string]any{"email": inv.Email, "role": inv.Role}, r.IP())
 	inertia.Flash(r, "status", fmt.Sprintf("Welcome to %s!", inv.Organization.Name))
 	return web.RedirectRoute("dashboard")
 }
@@ -384,7 +384,7 @@ func (f *UpdateMemberForm) Rules() validation.Rules {
 
 func UpdateMember(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, actor, err := tracey.ActiveOrganization(r, user)
+	org, actor, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -465,7 +465,7 @@ func lockMemberships(ctx context.Context, actor, target *models.OrganizationMemb
 
 func RemoveMember(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, actor, err := tracey.ActiveOrganization(r, user)
+	org, actor, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -532,7 +532,7 @@ func (f *CreateTeamForm) Rules() validation.Rules {
 
 func CreateTeam(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, actor, err := tracey.ActiveOrganization(r, user)
+	org, actor, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -548,7 +548,7 @@ func CreateTeam(r *web.Request) *web.Response {
 	t := models.Team{
 		OrganizationID: org.ID,
 		Name:           form.Name,
-		Slug:           tracey.Slugify(form.Name),
+		Slug:           spanley.Slugify(form.Name),
 		Description:    nullIfEmpty(form.Description),
 	}
 	if err := model.Create(r, &t); err != nil {
@@ -561,7 +561,7 @@ func CreateTeam(r *web.Request) *web.Response {
 
 func DeleteTeam(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, actor, err := tracey.ActiveOrganization(r, user)
+	org, actor, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -597,7 +597,7 @@ type TeamMemberForm struct {
 
 func AddTeamMember(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, actor, err := tracey.ActiveOrganization(r, user)
+	org, actor, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -24,7 +24,7 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY" == karakanb/tracey ]]
+          [[ "$GITHUB_REPOSITORY" == karakanb/spanley ]]
           if [[ "$PRIVATE" == true ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
           else
@@ -157,6 +157,6 @@ jobs:
           $notes"
           fi
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Tracey $GITHUB_REF_NAME" --notes "$notes" \
+            --title "Spanley $GITHUB_REF_NAME" --notes "$notes" \
             --draft "${flags[@]}" ./*
           gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false

@@ -1,0 +1,26 @@
+{{- range $role, $replicas := dict "server" .Values.serverReplicas "worker" .Values.workerReplicas "scheduler" 1 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spanley.name" $ }}-{{ $role }}
+  labels:
+    {{- include "spanley.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  replicas: {{ $replicas }}
+  {{- if eq $role "scheduler" }}
+  strategy: { type: Recreate }
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "spanley.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  template:
+    metadata:
+      labels:
+        {{- include "spanley.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+    spec:
+      {{- include "spanley.pod" (dict "root" $ "role" $role) | nindent 6 }}
+{{- end }}

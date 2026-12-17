@@ -41,7 +41,7 @@ export default function Login({
     return (
         <AuthLayout
             title="Sign in"
-            heading="Sign in to Tracey"
+            heading="Sign in to Spanley"
             description={multiTenant ? 'Use your work account to continue.' : 'Sign in to your self-hosted workspace.'}
             footer={
                 canRegister ? (

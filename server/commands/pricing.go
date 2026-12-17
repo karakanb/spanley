@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 // RefreshPricing fetches model prices from models.dev and re-prices stored events with them, checking every
@@ -21,8 +21,8 @@ func (*RefreshPricing) Description() string {
 }
 
 func (*RefreshPricing) Run(ctx context.Context, c *console.Console) error {
-	res, err := tracey.SyncPricing(ctx, services.From(ctx).Pricing, 0, true)
-	if errors.Is(err, tracey.ErrPricingBusy) {
+	res, err := spanley.SyncPricing(ctx, services.From(ctx).Pricing, 0, true)
+	if errors.Is(err, spanley.ErrPricingBusy) {
 		c.Warnf("A pricing sync is already running; try again once it finishes.")
 		return nil
 	}

@@ -159,8 +159,8 @@ export function fetchFullEvent(sessionId: number, eventId: number): Promise<Trac
     return p;
 }
 
-/** Matches the server's suffix on strings shortened for display (tracey.ClipMarker). */
-const CLIP_RE = /\n\n\[tracey: clipped (\d+) of (\d+) bytes\]/;
+/** Matches the server's suffix on strings shortened for display (spanley.ClipMarker). */
+const CLIP_RE = /\n\n\[spanley: clipped (\d+) of (\d+) bytes\]/;
 
 export function clipInfo(text: string | undefined): { shown: number; total: number; text: string } | null {
     if (!text) return null;

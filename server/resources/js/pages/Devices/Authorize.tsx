@@ -50,7 +50,7 @@ export default function DeviceAuthorize({
     };
 
     return (
-        <AppLayout title="Authorize device" subtitle="Approve a sign-in request from the Tracey CLI.">
+        <AppLayout title="Authorize device" subtitle="Approve a sign-in request from the Spanley CLI.">
             <div className="mx-auto w-full max-w-md">
                 <Card>
                     <CardHeader>

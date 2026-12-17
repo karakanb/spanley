@@ -20,14 +20,14 @@ import (
 	"app/models"
 	"app/services"
 	"app/tests"
-	"app/tracey"
+	"app/spanley"
 )
 
 func setupIngest(t *testing.T) (*laraveltest.Client, *models.Organization, models.Device) {
 	t.Helper()
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(client.Context(), &user, "Ingest Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(client.Context(), &user, "Ingest Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,11 +38,11 @@ func setupIngest(t *testing.T) (*laraveltest.Client, *models.Organization, model
 	return client, org, dev
 }
 
-func ingest(t *testing.T, client *laraveltest.Client, org *models.Organization, dev models.Device, sessions ...tracey.IngestSessionInput) tracey.IngestBatchResult {
+func ingest(t *testing.T, client *laraveltest.Client, org *models.Organization, dev models.Device, sessions ...spanley.IngestSessionInput) spanley.IngestBatchResult {
 	t.Helper()
 	ctx := client.Context()
-	res, err := tracey.IngestBatch(ctx, tracey.NewTraceStore("s3", false), services.From(ctx).Pricing, org, &dev,
-		tracey.IngestBatchRequest{Sessions: sessions})
+	res, err := spanley.IngestBatch(ctx, spanley.NewTraceStore("s3", false), services.From(ctx).Pricing, org, &dev,
+		spanley.IngestBatchRequest{Sessions: sessions})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,12 +104,12 @@ func assertTotals(t *testing.T, client *laraveltest.Client, externalID string, w
 func TestReSentEventsThatChangedAreUpdatedInPlace(t *testing.T) {
 	client, org, dev := setupIngest(t)
 
-	message := func(output int64, tools int, payload string) tracey.IngestSessionInput {
-		return tracey.IngestSessionInput{
+	message := func(output int64, tools int, payload string) spanley.IngestSessionInput {
+		return spanley.IngestSessionInput{
 			AgentType:         models.AgentOpenCode,
 			ExternalSessionID: "streaming",
 			SourcePath:        "/tmp/opencode.db",
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "oc:user", EventType: "user_message", ContentPreview: "Fix the build", RawPayload: json.RawMessage(`{"role":"user"}`)},
 				{EventKey: "oc:reply", EventType: "assistant_message", Model: "claude-opus-5-5", OutputTokens: output,
 					ToolCalls: tools, RawPayload: json.RawMessage(payload)},
@@ -147,16 +147,16 @@ func TestReSentEventsThatChangedAreUpdatedInPlace(t *testing.T) {
 func TestAPausedDeviceIsToldToHoldItsEvents(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(client.Context(), &user, "Paused Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(client.Context(), &user, "Paused Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := "tracey_dev_paused-device-token"
+	token := "spanley_dev_paused-device-token"
 	client.Create(factories.Device, func(d *models.Device) {
 		d.OrganizationID = org.ID
 		d.Status = "paused"
 		d.TokenPrefix = token[:16]
-		d.TokenHash = tracey.HashToken(token)
+		d.TokenHash = spanley.HashToken(token)
 	})
 
 	client.WithToken(token).
@@ -177,14 +177,14 @@ func TestOverlongFieldsAreCutInsteadOfFailingTheBatch(t *testing.T) {
 
 	longID := strings.Repeat("s", 300)
 	res := ingest(t, client, org, dev,
-		tracey.IngestSessionInput{
+		spanley.IngestSessionInput{
 			AgentType:         models.AgentClaudeCode,
 			ExternalSessionID: longID,
 			Title:             strings.Repeat("t", 1_000),
 			SourcePath:        "/tmp/long.jsonl",
 			GitBranch:         strings.Repeat("b", 400),
 			ModelName:         strings.Repeat("m", 300),
-			Events: []tracey.IngestEventInput{{
+			Events: []spanley.IngestEventInput{{
 				EventKey:   strings.Repeat("k", 400),
 				EventType:  "tool_use",
 				ToolName:   strings.Repeat("x", 300),
@@ -193,7 +193,7 @@ func TestOverlongFieldsAreCutInsteadOfFailingTheBatch(t *testing.T) {
 			}},
 		},
 		// Two long ids that share their first 255 characters stay two sessions.
-		tracey.IngestSessionInput{AgentType: models.AgentClaudeCode, ExternalSessionID: longID + "-other", SourcePath: "/tmp/other.jsonl"},
+		spanley.IngestSessionInput{AgentType: models.AgentClaudeCode, ExternalSessionID: longID + "-other", SourcePath: "/tmp/other.jsonl"},
 	)
 	if res.EventsInserted != 1 || res.SessionsUpserted != 2 {
 		t.Fatalf("result = %+v", res)
@@ -213,8 +213,8 @@ func TestOverlongFieldsAreCutInsteadOfFailingTheBatch(t *testing.T) {
 	}
 
 	// The same long id finds the same session again.
-	res = ingest(t, client, org, dev, tracey.IngestSessionInput{AgentType: models.AgentClaudeCode, ExternalSessionID: longID,
-		SourcePath: "/tmp/long.jsonl", Events: []tracey.IngestEventInput{{EventKey: strings.Repeat("k", 400), EventType: "tool_use",
+	res = ingest(t, client, org, dev, spanley.IngestSessionInput{AgentType: models.AgentClaudeCode, ExternalSessionID: longID,
+		SourcePath: "/tmp/long.jsonl", Events: []spanley.IngestEventInput{{EventKey: strings.Repeat("k", 400), EventType: "tool_use",
 			ToolName: strings.Repeat("x", 300), Model: strings.Repeat("é", 300), RawPayload: json.RawMessage(`{}`)}}})
 	if res.EventsSkipped != 1 {
 		t.Fatalf("re-sent result = %+v", res)
@@ -232,7 +232,7 @@ func deref(s *string) string {
 func TestDashboardsCountFromTheDailyRollups(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(client.Context(), &user, "Rollup Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(client.Context(), &user, "Rollup Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,9 +241,9 @@ func TestDashboardsCountFromTheDailyRollups(t *testing.T) {
 		d.UserID = &user.ID
 	})
 	now := time.Now().UTC()
-	ingest(t, client, org, dev, tracey.IngestSessionInput{
+	ingest(t, client, org, dev, spanley.IngestSessionInput{
 		AgentType: models.AgentClaudeCode, ExternalSessionID: "rolled", SourcePath: "/tmp/r.jsonl", ModelName: "claude-opus-5-5",
-		Events: []tracey.IngestEventInput{
+		Events: []spanley.IngestEventInput{
 			{EventKey: "off:0", EventType: "user_message", OccurredAt: &now, RawPayload: json.RawMessage(`{}`)},
 			{EventKey: "off:1", EventType: "tool_use", ToolName: "Bash", Model: "claude-opus-5-5", OutputTokens: 1_000_000, OccurredAt: &now, RawPayload: json.RawMessage(`{}`)},
 		},
@@ -267,15 +267,15 @@ func TestDashboardsCountFromTheDailyRollups(t *testing.T) {
 func TestGzippedIngestBodiesAreAccepted(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(client.Context(), &user, "Gzip Corp", nil)
+	org, err := spanley.CreateOrganizationForUser(client.Context(), &user, "Gzip Corp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	token := "tracey_dev_gzipped-device-token"
+	token := "spanley_dev_gzipped-device-token"
 	client.Create(factories.Device, func(d *models.Device) {
 		d.OrganizationID = org.ID
 		d.TokenPrefix = token[:16]
-		d.TokenHash = tracey.HashToken(token)
+		d.TokenHash = spanley.HashToken(token)
 	})
 
 	raw, _ := json.Marshal(map[string]any{"sessions": []map[string]any{{

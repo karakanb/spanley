@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/karakanb/tracey/client/internal/api"
-	"github.com/karakanb/tracey/client/internal/collectors"
-	"github.com/karakanb/tracey/client/internal/config"
-	"github.com/karakanb/tracey/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/api"
+	"github.com/karakanb/spanley/client/internal/collectors"
+	"github.com/karakanb/spanley/client/internal/config"
+	"github.com/karakanb/spanley/client/internal/redact"
 )
 
 type Runner struct {
@@ -34,7 +34,7 @@ func New(version, cfgPath, statePath string, cfg *config.Config, st *config.Stat
 		Config:     cfg,
 		State:      st,
 		Client:     api.NewClient(cfg.ServerURL, cfg.DeviceToken),
-		Logger:     log.New(os.Stdout, "[traceyd] ", log.LstdFlags),
+		Logger:     log.New(os.Stdout, "[spanleyd] ", log.LstdFlags),
 	}
 	r.Client.BeforeUpload = r.checkEnrollment
 	return r
@@ -57,7 +57,7 @@ func (r *Runner) scheduledSync(ctx context.Context) {
 }
 
 func (r *Runner) Run(ctx context.Context) error {
-	r.Logger.Printf("starting tracey daemon v%s for org=%s (%s) device=%s",
+	r.Logger.Printf("starting spanley daemon v%s for org=%s (%s) device=%s",
 		r.Version, r.Config.OrgSlug, r.Config.ServerURL, r.Config.DeviceName)
 
 	if err := r.checkEnrollment(); err != nil {
@@ -384,7 +384,7 @@ func (r *Runner) executeCommand(ctx context.Context, cmd api.PendingCommand) {
 			counts = append(counts, fmt.Sprintf("%s=%d", a, len(discovered[a])))
 		}
 		output = fmt.Sprintf(
-			"Tracey Daemon v%s\nHost: %s (%s/%s)\nOrg: %s\nWatched agents: %s\nDiscovered sources: %s\nTracked cursors: %d\nPaused: %v",
+			"Spanley Daemon v%s\nHost: %s (%s/%s)\nOrg: %s\nWatched agents: %s\nDiscovered sources: %s\nTracked cursors: %d\nPaused: %v",
 			r.Version, host, runtime.GOOS, runtime.GOARCH,
 			r.Config.OrgSlug,
 			strings.Join(r.Config.WatchedAgents, ", "),

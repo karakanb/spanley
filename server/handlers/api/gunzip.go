@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/tracey"
+	"app/spanley"
 )
 
 // Defer JSON parsing to the typed streaming decoder after authentication and
@@ -24,11 +24,11 @@ func RawIngestBody(r *web.Request, next web.Next) *web.Response {
 
 var errBatchLimit = errors.New("ingest budget exceeded")
 
-func decodeIngest(r *web.Request, req *tracey.IngestBatchRequest, large bool) *web.Response {
-	limit := int64(tracey.MaxIngestBodyBytes)
+func decodeIngest(r *web.Request, req *spanley.IngestBatchRequest, large bool) *web.Response {
+	limit := int64(spanley.MaxIngestBodyBytes)
 	sessions, events := 250, 250
 	if large {
-		limit = tracey.MaxLargeBodyBytes
+		limit = spanley.MaxLargeBodyBytes
 		sessions, events = 1, 1
 	}
 	var body io.Reader = http.MaxBytesReader(nil, r.Body, limit)
@@ -46,17 +46,17 @@ func decodeIngest(r *web.Request, req *tracey.IngestBatchRequest, large bool) *w
 	}
 	bounded := &io.LimitedReader{R: body, N: limit + 1}
 	// Limit element counts while reading, before growing either slice.
-	type session tracey.IngestSessionInput
-	type event tracey.IngestEventInput
+	type session spanley.IngestSessionInput
+	type event spanley.IngestEventInput
 	opts := json.WithUnmarshalers(json.JoinUnmarshalers(
-		json.UnmarshalFromFunc(func(d *jsontext.Decoder, v *tracey.IngestSessionInput) error {
+		json.UnmarshalFromFunc(func(d *jsontext.Decoder, v *spanley.IngestSessionInput) error {
 			sessions--
 			if sessions < 0 {
 				return errBatchLimit
 			}
 			return json.UnmarshalDecode(d, (*session)(v))
 		}),
-		json.UnmarshalFromFunc(func(d *jsontext.Decoder, v *tracey.IngestEventInput) error {
+		json.UnmarshalFromFunc(func(d *jsontext.Decoder, v *spanley.IngestEventInput) error {
 			events--
 			if events < 0 {
 				return errBatchLimit

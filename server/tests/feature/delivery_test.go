@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
-	"app/tracey"
+	"app/spanley"
 )
 
 func TestExportIncludesAllMatchingSessionsInOrder(t *testing.T) {
@@ -55,7 +55,7 @@ func TestLostHeartbeatRedeliversCommandOnceLeaseExpires(t *testing.T) {
 	client, org, dev := setupIngest(t)
 	ctx := client.Context()
 	token := "test-device"
-	if _, err := db.Table("devices").WhereEq("id", dev.ID).Update(ctx, db.Values{"token_hash": tracey.HashToken(token)}); err != nil {
+	if _, err := db.Table("devices").WhereEq("id", dev.ID).Update(ctx, db.Values{"token_hash": spanley.HashToken(token)}); err != nil {
 		t.Fatal(err)
 	}
 	cmd := models.DeviceCommand{OrganizationID: org.ID, DeviceID: dev.ID, CommandType: "diagnostics", Status: "pending", Payload: db.NewJSON(map[string]any{})}
@@ -135,7 +135,7 @@ func TestIngestHonorsAgentPolicyBeforeWritingBatch(t *testing.T) {
 	client, org, dev := setupIngest(t)
 	ctx := client.Context()
 	token := "device-policy"
-	if _, err := db.Table("devices").WhereEq("id", dev.ID).Update(ctx, db.Values{"token_hash": tracey.HashToken(token), "watched_agents": db.NewJSON([]string{models.AgentCodex, models.AgentOpenCode})}); err != nil {
+	if _, err := db.Table("devices").WhereEq("id", dev.ID).Update(ctx, db.Values{"token_hash": spanley.HashToken(token), "watched_agents": db.NewJSON([]string{models.AgentCodex, models.AgentOpenCode})}); err != nil {
 		t.Fatal(err)
 	}
 	org.Settings.V.AllowedAgents = []string{models.AgentOpenCode, models.AgentClaudeCode}
@@ -146,13 +146,13 @@ func TestIngestHonorsAgentPolicyBeforeWritingBatch(t *testing.T) {
 	for _, agent := range []string{models.AgentClaudeCode, models.AgentCodex} {
 		blocked := exampleSession()
 		blocked.AgentType = agent
-		api.PostJSON("/api/v1/ingest/batch", tracey.IngestBatchRequest{Sessions: []tracey.IngestSessionInput{exampleSession(), blocked}}).AssertStatus(403)
+		api.PostJSON("/api/v1/ingest/batch", spanley.IngestBatchRequest{Sessions: []spanley.IngestSessionInput{exampleSession(), blocked}}).AssertStatus(403)
 	}
 	if n, err := model.Query[models.TraceSession]().WhereEq("organization_id", org.ID).Count(ctx); err != nil || n != 0 {
 		t.Fatalf("partial batch: %d, %v", n, err)
 	}
 	api.PostJSON("/api/v1/devices/heartbeat", map[string]string{}).AssertOK().AssertJSONPath("watched_agents", []any{models.AgentOpenCode})
-	api.PostJSON("/api/v1/ingest/batch", tracey.IngestBatchRequest{Sessions: []tracey.IngestSessionInput{exampleSession()}}).AssertOK()
+	api.PostJSON("/api/v1/ingest/batch", spanley.IngestBatchRequest{Sessions: []spanley.IngestSessionInput{exampleSession()}}).AssertOK()
 }
 
 func TestDevicePatchPreservesPolicyAndCannotRestoreRevokedToken(t *testing.T) {

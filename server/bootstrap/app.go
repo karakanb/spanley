@@ -19,7 +19,7 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func Options() laravel.Options {
@@ -64,8 +64,8 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	if user := models.CurrentUser(r); user != nil {
-		org, member, _ := tracey.ActiveOrganization(r, user)
-		orgs, _ := tracey.UserOrganizations(r, user.ID)
+		org, member, _ := spanley.ActiveOrganization(r, user)
+		orgs, _ := spanley.UserOrganizations(r, user.ID)
 		role := ""
 		if member != nil {
 			role = member.Role

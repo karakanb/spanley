@@ -10,8 +10,8 @@ Thumbs.db
 bin/
 dist/
 *.exe
-/tracey
-/traceyd
+/spanley
+/spanleyd
 server/app
 server/tmp/
 server/public/build/
@@ -41,5 +41,5 @@ coverage.out
 
 docs/.astro/
 *.dump
-tracey-env.yaml
+spanley-env.yaml
 values-prod.yaml

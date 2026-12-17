@@ -9,13 +9,13 @@ import assert from 'node:assert/strict';
 
 const base = process.env.APP_URL;
 assert.match(base, /^http:\/\/localhost:\d+$/);
-assert(process.env.TRACEY_BOOTSTRAP_TOKEN);
-const home = mkdtempSync(join(tmpdir(), 'tracey-test-'));
-const env = { HOME: home, PATH: process.env.PATH, TRACEY_CONFIG: join(home, 'cfg'), TRACEY_STATE: join(home, 'state') };
-const cli = (...args) => execFileSync('./bin/tracey', args, { env, encoding: 'utf8', timeout: 30000 });
+assert(process.env.SPANLEY_BOOTSTRAP_TOKEN);
+const home = mkdtempSync(join(tmpdir(), 'spanley-test-'));
+const env = { HOME: home, PATH: process.env.PATH, SPANLEY_CONFIG: join(home, 'cfg'), SPANLEY_STATE: join(home, 'state') };
+const cli = (...args) => execFileSync('./bin/spanley', args, { env, encoding: 'utf8', timeout: 30000 });
 
 // Test the actual example and isolate all collector roots from the host user.
-const doc = readFileSync('docs/src/content/docs/quickstart.md', 'utf8');
+const doc = readFileSync('docs/src/content/docs/docs/quickstart.md', 'utf8');
 const sample = doc.split('rollout-demo.jsonl"\n')[1].split('\nEOF')[0].replaceAll('$NOW', new Date().toISOString());
 mkdirSync(join(home, '.codex/sessions'), { recursive: true });
 writeFileSync(join(home, '.codex/sessions/rollout-demo.jsonl'), sample + '\n');
@@ -28,10 +28,10 @@ try {
     await page.goto(base + '/register');
     const pass = randomBytes(20).toString('hex');
     const fields = {
-        bootstrap: process.env.TRACEY_BOOTSTRAP_TOKEN,
+        bootstrap: process.env.SPANLEY_BOOTSTRAP_TOKEN,
         name: 'Test owner',
         email: 'test@example.com',
-        org: 'Tracey Test',
+        org: 'Spanley Test',
         password: pass,
         password_confirmation: pass,
     };
@@ -39,7 +39,7 @@ try {
     await page.locator('button[type=submit]').click();
     await page.waitForURL('**/dashboard');
 
-    login = spawn('./bin/tracey', ['login', '--server', base, '--no-browser'], { env, timeout: 60000 });
+    login = spawn('./bin/spanley', ['login', '--server', base, '--no-browser'], { env, timeout: 60000 });
     const done = once(login, 'exit');
     const url = await Promise.race([
         new Promise(resolve => {

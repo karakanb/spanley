@@ -228,8 +228,8 @@ export default function DevicesIndex({
                 : tokenForm.data.scopes.filter((s) => s !== sc),
         );
 
-    const singleCmdLogin = `tracey login --server ${appUrl}`;
-    const oneLineEnroll = `tracey enroll --server ${appUrl} --token-stdin`;
+    const singleCmdLogin = `spanley login --server ${appUrl}`;
+    const oneLineEnroll = `spanley enroll --server ${appUrl} --token-stdin`;
     const jamfScript = 'deploy/mdm/jamf-enroll.sh';
 
     return (
@@ -262,7 +262,7 @@ export default function DevicesIndex({
                     <Card className="gap-0 pb-0">
                         <CardHeader className="border-b pb-6">
                             <CardTitle>Enrolled devices</CardTitle>
-                            <CardDescription>Workstations running the Tracey daemon</CardDescription>
+                            <CardDescription>Workstations running the Spanley daemon</CardDescription>
                         </CardHeader>
                         {devices.length === 0 ? (
                             <EmptyState
@@ -426,7 +426,7 @@ export default function DevicesIndex({
                                         title="Install the background service"
                                         description="Registers the launchd or systemd daemon."
                                     >
-                                        <CodeBlock code="tracey install-service" />
+                                        <CodeBlock code="spanley install-service" />
                                     </Step>
                                 </ol>
                             </CardContent>
@@ -458,13 +458,13 @@ export default function DevicesIndex({
                                             </Button>
                                         )}
                                     </Step>
-                                    <Step n={2} title="Enroll a verified Tracey CLI binary">
+                                    <Step n={2} title="Enroll a verified Spanley CLI binary">
                                         <CodeBlock code={oneLineEnroll} />
                                     </Step>
                                     <Step
                                         n={3}
                                         title="Or deploy as an MDM script"
-                                        description="Pass the organization enrollment token through --token-stdin or TRACEY_ENROLL_TOKEN so secrets stay out of command-line arguments and shell logs."
+                                        description="Pass the organization enrollment token through --token-stdin or SPANLEY_ENROLL_TOKEN so secrets stay out of command-line arguments and shell logs."
                                     >
                                         <CodeBlock code={jamfScript} />
                                     </Step>

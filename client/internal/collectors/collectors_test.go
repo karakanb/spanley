@@ -12,10 +12,10 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/karakanb/tracey/client/internal/api"
-	"github.com/karakanb/tracey/client/internal/collectors"
-	"github.com/karakanb/tracey/client/internal/config"
-	"github.com/karakanb/tracey/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/api"
+	"github.com/karakanb/spanley/client/internal/collectors"
+	"github.com/karakanb/spanley/client/internal/config"
+	"github.com/karakanb/spanley/client/internal/redact"
 )
 
 func TestAllFiveCollectorsAndIncrementalResumption(t *testing.T) {
@@ -42,7 +42,7 @@ func TestAllFiveCollectorsAndIncrementalResumption(t *testing.T) {
 	// 3. Antigravity fixture
 	agDir := filepath.Join(home, ".gemini", "antigravity-cli", "brain", "conv-ag-1", ".system_generated", "logs")
 	mustMkdir(t, agDir)
-	mustWrite(t, filepath.Join(agDir, "transcript.jsonl"), `{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-14T12:00:00Z","content":"Build tracey"}`+"\n"+
+	mustWrite(t, filepath.Join(agDir, "transcript.jsonl"), `{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-14T12:00:00Z","content":"Build spanley"}`+"\n"+
 		`{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-14T12:00:04Z","input_tokens":5000,"output_tokens":800,"cache_read_tokens":2000,"tool_calls":["write_file"]}`+"\n")
 
 	// 4. Codex fixture

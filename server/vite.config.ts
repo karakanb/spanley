@@ -19,7 +19,7 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**', 'tracey/pricing/models-dev.json'],
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'spanley/pricing/models-dev.json'],
     },
     plugins: process.env.VITEST
         ? []

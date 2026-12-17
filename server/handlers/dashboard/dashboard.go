@@ -10,7 +10,7 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 type DailyActivity struct {
@@ -39,8 +39,8 @@ type ProjectSummary struct {
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
-	if err == tracey.ErrNoOrganization {
+	org, _, err := spanley.ActiveOrganization(r, user)
+	if err == spanley.ErrNoOrganization {
 		return inertia.Render("Auth/NoOrganization", inertia.Props{})
 	}
 	if err != nil {

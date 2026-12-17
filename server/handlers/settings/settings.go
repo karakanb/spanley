@@ -15,12 +15,12 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -97,7 +97,7 @@ func (f *UpdateGeneralForm) Rules() validation.Rules {
 
 func UpdateGeneral(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -149,7 +149,7 @@ func UpdateGeneral(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "organization.updated", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "organization.updated", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
 		"name":           form.Name,
 		"retention_days": retention,
 	}, r.IP())
@@ -170,7 +170,7 @@ func (f *UpdateStorageForm) Rules() validation.Rules {
 
 func UpdateStorage(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -194,7 +194,7 @@ func UpdateStorage(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "storage.driver_changed", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "storage.driver_changed", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
 		"driver": form.TraceStorageDriver,
 	}, r.IP())
 
@@ -204,7 +204,7 @@ func UpdateStorage(r *web.Request) *web.Response {
 
 func MigrateToS3(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -222,7 +222,7 @@ func MigrateToS3(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "storage.migrated_to_s3", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "storage.migrated_to_s3", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
 		"migrated_events": count,
 	}, r.IP())
 
@@ -250,7 +250,7 @@ func (f *GoogleWorkspaceForm) Rules() validation.Rules {
 
 func SaveGoogleWorkspace(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -326,7 +326,7 @@ func SaveGoogleWorkspace(r *web.Request) *web.Response {
 		}
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "google_workspace.configured", "google_workspace", domain, map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "google_workspace.configured", "google_workspace", domain, map[string]any{
 		"auto_provision_users": form.AutoProvisionUsers,
 		"auto_sync_groups":     form.AutoSyncGroups,
 	}, r.IP())
@@ -342,7 +342,7 @@ type SyncGoogleForm struct {
 
 func SyncGoogleWorkspace(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -364,7 +364,7 @@ func SyncGoogleWorkspace(r *web.Request) *web.Response {
 	}
 	demo := form.DemoMode
 
-	summary, err := tracey.SyncGoogleWorkspace(r, org, &conn, strings.TrimSpace(form.AccessToken), demo)
+	summary, err := spanley.SyncGoogleWorkspace(r, org, &conn, strings.TrimSpace(form.AccessToken), demo)
 	if err != nil {
 		inertia.Flash(r, "error", "Google Workspace sync failed: "+err.Error())
 		return web.Back()
@@ -374,7 +374,7 @@ func SyncGoogleWorkspace(r *web.Request) *web.Response {
 		inertia.Flash(r, "status", fmt.Sprintf("Preview for %s. %s", conn.Domain, strings.Join(summary.Warnings, " ")))
 		return web.Back()
 	}
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "google_workspace.synced", "google_workspace", conn.Domain, map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "google_workspace.synced", "google_workspace", conn.Domain, map[string]any{
 		"users_imported":  summary.UsersImported,
 		"groups_imported": summary.GroupsImported,
 		"mode":            summary.Mode,
@@ -438,7 +438,7 @@ func CreateOrganization(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	org, err := tracey.CreateOrganizationForUser(r, user, form.Name, strPtr(strings.ToLower(form.Domain)))
+	org, err := spanley.CreateOrganizationForUser(r, user, form.Name, strPtr(strings.ToLower(form.Domain)))
 	if err != nil {
 		return web.Fail(err)
 	}

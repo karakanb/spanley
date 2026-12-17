@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/karakanb/tracey/client/internal/config"
+	"github.com/karakanb/spanley/client/internal/config"
 )
 
 type RateLimitError struct {
@@ -48,7 +48,7 @@ type secureTransport struct{}
 
 func (secureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if !safeURL(r.URL) {
-		return nil, errors.New("Tracey requires HTTPS outside loopback")
+		return nil, errors.New("Spanley requires HTTPS outside loopback")
 	}
 	return http.DefaultTransport.RoundTrip(r)
 }

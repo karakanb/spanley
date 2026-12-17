@@ -29,7 +29,7 @@ var patterns = []pattern{
 	{re: regexp.MustCompile(`gh[pousr]_[A-Za-z0-9_]{24,}`), literals: lits("ghp_", "gho_", "ghu_", "ghs_", "ghr_")},
 	{re: regexp.MustCompile(`AKIA[0-9A-Z]{16}`), literals: lits("AKIA")},
 	{re: regexp.MustCompile(`xox[baprs]-[A-Za-z0-9\-]{10,}`), literals: lits("xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-")},
-	{re: regexp.MustCompile(`tracey_(dev|enr)_[a-f0-9]{16,}`), literals: lits("tracey_dev_", "tracey_enr_")},
+	{re: regexp.MustCompile(`spanley_(dev|enr)_[a-f0-9]{16,}`), literals: lits("spanley_dev_", "spanley_enr_")},
 	{re: regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9\-\._~\+/]+=*`), literals: lits("bearer"), fold: true},
 	{re: regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`), literals: lits("-----BEGIN ")},
 }

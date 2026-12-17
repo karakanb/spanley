@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/karakanb/tracey/client/internal/api"
+	"github.com/karakanb/spanley/client/internal/api"
 )
 
 func TestRedactionCoversNestedFieldsAndEscapes(t *testing.T) {

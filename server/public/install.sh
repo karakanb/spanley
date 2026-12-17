@@ -16,8 +16,8 @@ case "$dest" in /*) ;; *) echo "Use an absolute directory" >&2; exit 2;; esac
 command -v cosign >/dev/null || { echo 'Install Cosign 3 before running this installer.' >&2; exit 1; }
 case "$(uname -s)" in Darwin) os=darwin;; Linux) os=linux;; *) exit 2;; esac
 case "$(uname -m)" in x86_64|amd64) arch=amd64;; arm64|aarch64) arch=arm64;; *) exit 2;; esac
-asset="tracey-$version-$os-$arch"
-repo=https://github.com/karakanb/tracey
+asset="spanley-$version-$os-$arch"
+repo=https://github.com/karakanb/spanley
 url="$repo/releases/download/v$version"
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
@@ -29,8 +29,8 @@ cosign verify-blob --bundle "$tmp/$asset.sigstore.json" \
     --certificate-identity "$repo/.github/workflows/release.yml@refs/tags/v$version" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tmp/$asset"
 mkdir -p "$dest"
-stage=$(mktemp "$dest/.tracey.XXXXXXXX")
+stage=$(mktemp "$dest/.spanley.XXXXXXXX")
 trap 'rm -r "$tmp"; rm -f "$stage"' EXIT
 install -m 0755 "$tmp/$asset" "$stage"
-mv -f "$stage" "$dest/tracey"
-printf 'Installed %s/tracey\n' "$dest"
+mv -f "$stage" "$dest/spanley"
+printf 'Installed %s/spanley\n' "$dest"

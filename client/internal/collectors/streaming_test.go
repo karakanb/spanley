@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/karakanb/tracey/client/internal/api"
-	"github.com/karakanb/tracey/client/internal/collectors"
-	"github.com/karakanb/tracey/client/internal/config"
-	"github.com/karakanb/tracey/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/api"
+	"github.com/karakanb/spanley/client/internal/collectors"
+	"github.com/karakanb/spanley/client/internal/config"
+	"github.com/karakanb/spanley/client/internal/redact"
 )
 
 func appendFile(t *testing.T, p, content string) {
@@ -261,7 +261,7 @@ func TestRedactionPrefilterMatchesPlainRegexps(t *testing.T) {
 		regexp.MustCompile(`gh[pousr]_[A-Za-z0-9_]{24,}`),
 		regexp.MustCompile(`AKIA[0-9A-Z]{16}`),
 		regexp.MustCompile(`xox[baprs]-[A-Za-z0-9\-]{10,}`),
-		regexp.MustCompile(`tracey_(dev|enr)_[a-f0-9]{16,}`),
+		regexp.MustCompile(`spanley_(dev|enr)_[a-f0-9]{16,}`),
 		regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9\-\._~\+/]+=*`),
 		regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`),
 	}
@@ -271,7 +271,7 @@ func TestRedactionPrefilterMatchesPlainRegexps(t *testing.T) {
 		"Authorization: Bearer abc.def-123", "BEARER xyz", "bEaReR\ttoken==", "bearer",
 		"ghp_abcdefghijklmnopqrstuvwxyz0123 ghs_short",
 		"AKIA" + "ABCDEFGHIJKLMNOP xoxb-1234567890-abc",
-		"tracey_dev_0123456789abcdef0123",
+		"spanley_dev_0123456789abcdef0123",
 		"-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----",
 		`{"text":"sk-ant-xxxxxxxxxxxxxxxxxxxx","b":"Bearer q"}`,
 	}

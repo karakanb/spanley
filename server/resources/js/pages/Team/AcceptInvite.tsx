@@ -37,7 +37,7 @@ export default function AcceptInvite({
         form.post(`/invitations/${invitation.token}/accept`);
     };
 
-    const orgName = invitation.organization?.name ?? 'Tracey';
+    const orgName = invitation.organization?.name ?? 'Spanley';
 
     return (
         <AuthLayout

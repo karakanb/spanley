@@ -11,15 +11,15 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/tests"
-	"app/tracey"
+	"app/spanley"
 )
 
-func exampleSession() tracey.IngestSessionInput {
-	return tracey.IngestSessionInput{
+func exampleSession() spanley.IngestSessionInput {
+	return spanley.IngestSessionInput{
 		AgentType:         models.AgentOpenCode,
 		ExternalSessionID: "test-session",
 		SourcePath:        "example",
-		Events: []tracey.IngestEventInput{{
+		Events: []spanley.IngestEventInput{{
 			EventKey: "oc:1", EventType: "assistant_message", ContentPreview: "Done",
 			RawPayload: json.RawMessage(`{"text":"Done","result":1}`),
 		}},
@@ -49,7 +49,7 @@ func TestReviewDeleteOffloadedSession(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	user := client.Create(factories.User)
-	org, err := tracey.CreateOrganizationForUser(ctx, &user, "Example", nil)
+	org, err := spanley.CreateOrganizationForUser(ctx, &user, "Example", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestReviewDeleteOffloadedSession(t *testing.T) {
 	org.TraceStorageDriver = models.StorageDriverS3
 	ingest(t, client, org, dev, exampleSession())
 	client.AssertDatabaseCount("trace_object_cleanup", 0)
-	if n, err := tracey.NewTraceStore("s3", false).DrainUploads(ctx); err != nil || n != 1 {
+	if n, err := spanley.NewTraceStore("s3", false).DrainUploads(ctx); err != nil || n != 1 {
 		t.Fatalf("offloaded %d, err=%v", n, err)
 	}
 	ev, err := model.Query[models.TraceEvent]().WhereEq("event_key", "oc:1").First(ctx)
@@ -85,7 +85,7 @@ func TestReviewTeamAttribution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := tracey.CreateOrganizationForUser(ctx, &user, "Second workspace", nil)
+	second, err := spanley.CreateOrganizationForUser(ctx, &user, "Second workspace", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/karakanb/tracey/client/internal/collectors"
-	"github.com/karakanb/tracey/client/internal/config"
-	"github.com/karakanb/tracey/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/collectors"
+	"github.com/karakanb/spanley/client/internal/config"
+	"github.com/karakanb/spanley/client/internal/redact"
 )
 
 func TestReviewCodexChunkTotals(t *testing.T) {

@@ -18,7 +18,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test
-          POSTGRES_DB: tracey
+          POSTGRES_DB: spanley
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
@@ -40,9 +40,9 @@ jobs:
           go mod verify
           go vet ./...
           go test -race -count=1 ./...
-          go build -o "$RUNNER_TEMP/tracey-server" .
+          go build -o "$RUNNER_TEMP/spanley-server" .
         env:
-          DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/tracey?sslmode=disable
+          DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/spanley?sslmode=disable
   client:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -57,7 +57,7 @@ jobs:
           go vet ./...
           go test -race -count=1 ./...
           for tuple in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
-            GOOS="${tuple%/*}" GOARCH="${tuple#*/}" CGO_ENABLED=0 go build -o "$RUNNER_TEMP/tracey" ./cmd/tracey
+            GOOS="${tuple%/*}" GOARCH="${tuple#*/}" CGO_ENABLED=0 go build -o "$RUNNER_TEMP/spanley" ./cmd/spanley
           done
   deployment:
     runs-on: ubuntu-latest
@@ -76,7 +76,7 @@ jobs:
           make client-build
           make chart-test
           shellcheck server/public/install.sh deploy/mdm/*.sh scripts/*.sh
-          TRACEY_BROWSER_TEST=1 scripts/smoke-compose.sh
+          SPANLEY_BROWSER_TEST=1 scripts/smoke-compose.sh
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 10

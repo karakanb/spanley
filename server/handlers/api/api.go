@@ -20,14 +20,14 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func Health(r *web.Request) *web.Response {
 	svc := services.From(r)
 	return web.JSON(map[string]any{
 		"status":       "ok",
-		"service":      "tracey",
+		"service":      "spanley",
 		"framework":    "laravel-go/" + laravel.Version,
 		"multi_tenant": svc.MultiTenant,
 		"time":         time.Now().UTC().Format(time.RFC3339),
@@ -66,11 +66,11 @@ func StartDeviceAuth(r *web.Request) *web.Response {
 		scopes = models.AllDeviceScopes()
 	}
 
-	rawCode, _, codeHash, err := tracey.GenerateToken(tracey.PrefixDeviceCode)
+	rawCode, _, codeHash, err := spanley.GenerateToken(spanley.PrefixDeviceCode)
 	if err != nil {
 		return web.Fail(err)
 	}
-	userCode, err := tracey.GenerateUserCode()
+	userCode, err := spanley.GenerateUserCode()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -124,7 +124,7 @@ func PollDeviceAuth(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"error": "invalid_request"}).WithStatus(http.StatusBadRequest)
 	}
 
-	hash := tracey.HashToken(in.DeviceCode)
+	hash := spanley.HashToken(in.DeviceCode)
 	code, err := model.Query[models.DeviceAuthCode]().
 		WhereEq("device_code_hash", hash).
 		First(r)
@@ -158,7 +158,7 @@ func PollDeviceAuth(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		dev, err := model.Query[models.Device]().WhereEq("id", *code.DeviceID).WhereEq("organization_id", org.ID).WhereEq("token_hash", tracey.HashToken(rawToken)).First(r)
+		dev, err := model.Query[models.Device]().WhereEq("id", *code.DeviceID).WhereEq("organization_id", org.ID).WhereEq("token_hash", spanley.HashToken(rawToken)).First(r)
 		if err != nil || dev.Status == "revoked" {
 			return web.Abort(http.StatusForbidden)
 		}
@@ -215,7 +215,7 @@ func Enroll(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"error": "missing enrollment_token"}).WithStatus(http.StatusUnauthorized)
 	}
 
-	tokenHash := tracey.HashToken(rawEnroll)
+	tokenHash := spanley.HashToken(rawEnroll)
 	enr, err := model.Query[models.EnrollmentToken]().
 		WhereEq("token_hash", tokenHash).
 		First(r)
@@ -230,7 +230,7 @@ func Enroll(r *web.Request) *web.Response {
 
 	// Git email is self-reported metadata. Only browser approval proves account ownership.
 	gitEmail := strings.ToLower(strings.TrimSpace(in.GitEmail))
-	rawDevToken, devPrefix, devHash, err := tracey.GenerateToken(tracey.PrefixDeviceToken)
+	rawDevToken, devPrefix, devHash, err := spanley.GenerateToken(spanley.PrefixDeviceToken)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -306,7 +306,7 @@ func Enroll(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, nil, &dev.ID, "device.enrolled", "device", fmt.Sprintf("%d", dev.ID), map[string]any{
+	spanley.RecordAudit(r, org.ID, nil, &dev.ID, "device.enrolled", "device", fmt.Sprintf("%d", dev.ID), map[string]any{
 		"hostname":           dev.Hostname,
 		"enrollment_token":   enr.Name,
 		"os":                 dev.OS,
@@ -393,7 +393,7 @@ func ingest(r *web.Request, large bool) *web.Response {
 			return web.JSON(map[string]string{"error": "busy"}).WithStatus(429).WithHeader("Retry-After", "5")
 		}
 	}
-	var req tracey.IngestBatchRequest
+	var req spanley.IngestBatchRequest
 	if resp := decodeIngest(r, &req, large); resp != nil {
 		return resp
 	}
@@ -402,7 +402,7 @@ func ingest(r *web.Request, large bool) *web.Response {
 			return web.JSON(map[string]string{"error": "agent_not_enabled", "agent": session.AgentType}).WithStatus(http.StatusForbidden)
 		}
 	}
-	result, err := tracey.IngestBatch(r, svc.TraceStore, svc.Pricing, org, dev, req)
+	result, err := spanley.IngestBatch(r, svc.TraceStore, svc.Pricing, org, dev, req)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -567,7 +567,7 @@ func ReportCommandResult(r *web.Request) *web.Response {
 		}
 		return web.JSON(map[string]any{"ok": true, "status": current.Status})
 	}
-	tracey.RecordAudit(r, org.ID, nil, &dev.ID, "device.command_completed", "device_command", fmt.Sprintf("%d", cmd.ID), map[string]any{
+	spanley.RecordAudit(r, org.ID, nil, &dev.ID, "device.command_completed", "device_command", fmt.Sprintf("%d", cmd.ID), map[string]any{
 		"command_type": cmd.CommandType,
 		"status":       status,
 		"exit_code":    in.ExitCode,
@@ -582,7 +582,7 @@ func authenticateDevice(r *web.Request, requiredScope string) (*models.Device, *
 		return nil, nil, web.JSON(map[string]any{"error": "missing bearer token"}).WithStatus(http.StatusUnauthorized)
 	}
 
-	hash := tracey.HashToken(raw)
+	hash := spanley.HashToken(raw)
 	dev, err := model.Query[models.Device]().WhereEq("token_hash", hash).First(r)
 	if err != nil {
 		return nil, nil, web.JSON(map[string]any{"error": "invalid device token"}).WithStatus(http.StatusUnauthorized)
@@ -637,7 +637,7 @@ func bearerToken(r *web.Request) string {
 	if strings.HasPrefix(strings.ToLower(hdr), "bearer ") {
 		return strings.TrimSpace(hdr[7:])
 	}
-	return strings.TrimSpace(r.Header.Get("X-Tracey-Token"))
+	return strings.TrimSpace(r.Header.Get("X-Spanley-Token"))
 }
 
 func sanitizeScopes(in []string) []string {

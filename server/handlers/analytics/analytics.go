@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/tracey"
+	"app/spanley"
 )
 
 type RangeQuery struct {
@@ -17,7 +17,7 @@ type RangeQuery struct {
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}

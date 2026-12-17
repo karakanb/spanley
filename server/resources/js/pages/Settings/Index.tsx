@@ -506,7 +506,7 @@ export default function SettingsIndex({
                                         <ToggleRow
                                             id="gw-sync-groups"
                                             title="Sync groups as teams"
-                                            description="Mirror Google Groups into Tracey teams."
+                                            description="Mirror Google Groups into Spanley teams."
                                             checked={googleForm.data.auto_sync_groups}
                                             onCheckedChange={(v) => googleForm.setData('auto_sync_groups', v)}
                                         />

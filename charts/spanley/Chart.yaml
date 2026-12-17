@@ -1,0 +1,8 @@
+apiVersion: v2
+name: spanley
+description: Spanley server, queue worker and scheduler for PostgreSQL
+type: application
+version: 0.1.0
+appVersion: 0.1.0
+home: https://github.com/karakanb/spanley
+kubeVersion: ">=1.25.0-0"

@@ -24,7 +24,7 @@ func Install() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	logDir := filepath.Join(home, ".local", "share", "tracey", "logs")
+	logDir := filepath.Join(home, ".local", "share", "spanley", "logs")
 	if err := os.MkdirAll(logDir, 0o700); err != nil {
 		return "", err
 	}
@@ -35,14 +35,14 @@ func Install() (string, error) {
 		if err := os.MkdirAll(plistDir, 0o755); err != nil {
 			return "", err
 		}
-		plistPath := filepath.Join(plistDir, "dev.tracey.daemon.plist")
+		plistPath := filepath.Join(plistDir, "dev.spanley.daemon.plist")
 		binPath, logDir = html.EscapeString(binPath), html.EscapeString(logDir)
 		plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>dev.tracey.daemon</string>
+    <string>dev.spanley.daemon</string>
     <key>ProgramArguments</key>
     <array>
         <string>%s</string>
@@ -66,7 +66,7 @@ func Install() (string, error) {
 			return "", err
 		}
 		domain := fmt.Sprintf("gui/%d", os.Getuid())
-		_ = exec.Command("launchctl", "bootout", domain+"/dev.tracey.daemon").Run()
+		_ = exec.Command("launchctl", "bootout", domain+"/dev.spanley.daemon").Run()
 		if out, err := exec.Command("launchctl", "bootstrap", domain, plistPath).CombinedOutput(); err != nil {
 			return plistPath, fmt.Errorf("wrote %s but launchctl bootstrap failed: %w (%s)", plistPath, err, string(out))
 		}
@@ -77,12 +77,12 @@ func Install() (string, error) {
 		if err := os.MkdirAll(unitDir, 0o755); err != nil {
 			return "", err
 		}
-		unitPath := filepath.Join(unitDir, "tracey.service")
+		unitPath := filepath.Join(unitDir, "spanley.service")
 		quote := func(path string) string {
 			return strconv.Quote(strings.NewReplacer("%", "%%", "$", "$$").Replace(path))
 		}
 		unit := fmt.Sprintf(`[Unit]
-Description=Tracey Coding Agent Trace Collector Daemon
+Description=Spanley Coding Agent Trace Collector Daemon
 After=network-online.target
 
 [Service]
@@ -96,7 +96,7 @@ WantedBy=default.target
 		if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil {
 			return "", err
 		}
-		for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "tracey.service"}, {"--user", "restart", "tracey.service"}} {
+		for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "spanley.service"}, {"--user", "restart", "spanley.service"}} {
 			if out, err := exec.Command("systemctl", args...).CombinedOutput(); err != nil {
 				return unitPath, fmt.Errorf("systemctl %v: %w (%s)", args, err, out)
 			}
@@ -104,7 +104,7 @@ WantedBy=default.target
 		return unitPath, nil
 
 	default:
-		return "", fmt.Errorf("automatic service installation is supported on macOS and Linux; run `tracey daemon` under your service manager on %s", runtime.GOOS)
+		return "", fmt.Errorf("automatic service installation is supported on macOS and Linux; run `spanley daemon` under your service manager on %s", runtime.GOOS)
 	}
 }
 
@@ -115,12 +115,12 @@ func Uninstall() error {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		plistPath := filepath.Join(home, "Library", "LaunchAgents", "dev.tracey.daemon.plist")
-		_ = exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/dev.tracey.daemon", os.Getuid())).Run()
+		plistPath := filepath.Join(home, "Library", "LaunchAgents", "dev.spanley.daemon.plist")
+		_ = exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/dev.spanley.daemon", os.Getuid())).Run()
 		return os.Remove(plistPath)
 	case "linux":
-		unitPath := filepath.Join(home, ".config", "systemd", "user", "tracey.service")
-		_ = exec.Command("systemctl", "--user", "disable", "--now", "tracey.service").Run()
+		unitPath := filepath.Join(home, ".config", "systemd", "user", "spanley.service")
+		_ = exec.Command("systemctl", "--user", "disable", "--now", "spanley.service").Run()
 		return os.Remove(unitPath)
 	default:
 		return nil

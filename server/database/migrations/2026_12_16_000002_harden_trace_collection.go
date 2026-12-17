@@ -13,14 +13,14 @@ func hardenTraceCollection(ctx context.Context) error {
 		"alter table trace_events add column payload_digest text not null default '', add column offload_pending boolean not null default false",
 		"create index trace_events_offload_queue on trace_events (id) where offload_pending",
 		"create table trace_object_cleanup (storage_key text primary key, retry_at timestamptz not null default now())",
-		`create function tracey_enqueue_cleanup() returns trigger language plpgsql as $$
+		`create function spanley_enqueue_cleanup() returns trigger language plpgsql as $$
  begin
  if old.storage_key is not null and (tg_op='DELETE' or new.storage_key is distinct from old.storage_key) then
  insert into trace_object_cleanup(storage_key) values(old.storage_key) on conflict do nothing;
  end if;
  return null;
  end $$`,
-		"create trigger trace_cleanup after delete or update of storage_key on trace_events for each row execute function tracey_enqueue_cleanup()",
+		"create trigger trace_cleanup after delete or update of storage_key on trace_events for each row execute function spanley_enqueue_cleanup()",
 		"create index trace_object_cleanup_due on trace_object_cleanup (retry_at)",
 		"alter table organization_invitations add column verification_hash text, add column verification_expires_at timestamp",
 		"alter table teams add constraint teams_org_pair unique (organization_id,id)",

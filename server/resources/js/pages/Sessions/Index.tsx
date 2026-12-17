@@ -279,7 +279,7 @@ export default function SessionsIndex({
     models = [],
 }: SessionsIndexProps) {
     const [search, setSearch] = React.useState(filters.search || '');
-    const columns = useColumnVisibility('tracey.sessions.columns', COLUMNS);
+    const columns = useColumnVisibility('spanley.sessions.columns', COLUMNS);
     const visibleColumns = COLUMNS.filter((c) => columns.isVisible(c.id));
 
     const sort = filters.sort || 'last_activity';

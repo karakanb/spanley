@@ -1,6 +1,6 @@
-# Contributing to Tracey
+# Contributing to Spanley
 
-Tracey is licensed under Apache-2.0 and accepts pull requests against `main`.
+Spanley is licensed under Apache-2.0 and accepts pull requests against `main`.
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ make build
 make test
 ```
 
-`make build` produces `bin/tracey`, `bin/tracey-server`, and `server/public/build`. Start the compiled server from `server/` with `../bin/tracey-server serve`.
+`make build` produces `bin/spanley`, `bin/spanley-server`, and `server/public/build`. Start the compiled server from `server/` with `../bin/spanley-server serve`.
 
 Run the additional checks that match the files you changed.
 
@@ -38,8 +38,8 @@ make smoke
 ./scripts/package.sh 0.1.0
 ```
 
-- `make docs-build` installs `docs/` dependencies and verifies Astro Starlight links into `docs/dist` using `DOCS_BASE=/tracey` by default.
-- `make chart-test` runs `helm lint --strict` and renders `charts/tracey`.
+- `make docs-build` installs `docs/` dependencies and verifies Astro Starlight links into `docs/dist` using `DOCS_SITE=https://spanley.dev` and `DOCS_BASE=/` by default.
+- `make chart-test` runs `helm lint --strict` and renders `charts/spanley`.
 - `make smoke` builds the server container, runs migrations, checks `/up`, `/register`, and `/api/v1/health`, and verifies non-root execution.
 
 ## Pull request guidelines

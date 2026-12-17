@@ -2,7 +2,7 @@
 
 ## Scope
 
-This policy covers the Tracey server (`server/`), the Go client CLI and daemon (`client/`), the Docker Compose deployment (`docker-compose.yml`), the Helm chart (`charts/tracey/`), and the release packaging and installer scripts (`scripts/`, `server/public/install.sh`).
+This policy covers the Spanley server (`server/`), the Go client CLI and daemon (`client/`), the Docker Compose deployment (`docker-compose.yml`), the Helm chart (`charts/spanley/`), and the release packaging and installer scripts (`scripts/`, `server/public/install.sh`).
 
 ## Reporting a Vulnerability
 
@@ -20,13 +20,13 @@ Once the repository is public and GitHub private vulnerability reporting is enab
 
 ### Secrets and Bootstrap
 
-Generate high-entropy values for `POSTGRES_PASSWORD`, `APP_KEY`, and `TRACEY_BOOTSTRAP_TOKEN` and store them in your secret manager. Tracey has no default production credentials and disables production seeding. After creating the first workspace owner at `/register`, remove `TRACEY_BOOTSTRAP_TOKEN` from the runtime environment and recreate the server, worker, and scheduler containers or pods. Signup stays closed after initial bootstrap.
+Generate high-entropy values for `POSTGRES_PASSWORD`, `APP_KEY`, and `SPANLEY_BOOTSTRAP_TOKEN` and store them in your secret manager. Spanley has no default production credentials and disables production seeding. After creating the first workspace owner at `/register`, remove `SPANLEY_BOOTSTRAP_TOKEN` from the runtime environment and recreate the server, worker, and scheduler containers or pods. Signup stays closed after initial bootstrap.
 
 ### Transport Security
 
 Terminate TLS at your reverse proxy or Kubernetes Ingress controller. DNS and TLS lifecycle management are operator controlled. Set `APP_URL` to your HTTPS origin and set `SESSION_SECURE_COOKIE=true` on remote deployments.
 
-The Tracey CLI enforces HTTPS for all non-loopback server URLs and rejects HTTP redirects so credentials and trace payloads are never forwarded across unexpected hosts.
+The Spanley CLI enforces HTTPS for all non-loopback server URLs and rejects HTTP redirects so credentials and trace payloads are never forwarded across unexpected hosts.
 
 ### Client Installation and Verification
 
@@ -36,6 +36,6 @@ Release binaries are signed with Cosign 3 keyless bundles (`.sigstore.json`) for
 
 ### Managed Enrollment and Device Identity
 
-When enrolling workstations with MDM or automation scripts, supply enrollment tokens through `--token-stdin` or the `TRACEY_ENROLL_TOKEN` environment variable so secrets stay out of command-line arguments and shell history.
+When enrolling workstations with MDM or automation scripts, supply enrollment tokens through `--token-stdin` or the `SPANLEY_ENROLL_TOKEN` environment variable so secrets stay out of command-line arguments and shell history.
 
 Device session identity is derived from the combination of organization, device, agent, and external session ID. Re-enrolling a workstation creates a new device identity and can split session history. The `git_email` field sent during MDM enrollment is stored as metadata only and does not link user accounts.

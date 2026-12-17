@@ -8,7 +8,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
-	"app/tracey"
+	"app/spanley"
 )
 
 type Services struct {
@@ -19,8 +19,8 @@ type Services struct {
 	MultiTenant           bool
 	AppURL                string
 	GoogleOAuthEnabled    bool
-	TraceStore            *tracey.TraceStore
-	Pricing               *tracey.Pricing
+	TraceStore            *spanley.TraceStore
+	Pricing               *spanley.Pricing
 	S3Bucket              string
 	S3Region              string
 	S3Endpoint            string
@@ -32,38 +32,38 @@ func New(env *config.Env, app *laravel.App) Services {
 	s3Bucket := env.String("AWS_BUCKET", "")
 	s3Region := env.String("AWS_DEFAULT_REGION", "us-east-1")
 	s3Endpoint := env.String("AWS_ENDPOINT", "")
-	s3Disk := env.String("TRACEY_S3_DISK", "s3")
+	s3Disk := env.String("SPANLEY_S3_DISK", "s3")
 	googleConfigured := env.String("GOOGLE_CLIENT_ID", "") != "" && env.String("GOOGLE_CLIENT_SECRET", "") != ""
 
-	devRate := env.Int("TRACEY_INGEST_RATE_PER_MIN", 180)
+	devRate := env.Int("SPANLEY_INGEST_RATE_PER_MIN", 180)
 	if devRate <= 0 {
 		devRate = 180
 	}
-	orgRate := env.Int("TRACEY_ORG_INGEST_RATE_PER_MIN", 1800)
+	orgRate := env.Int("SPANLEY_ORG_INGEST_RATE_PER_MIN", 1800)
 	if orgRate <= 0 {
 		orgRate = 1800
 	}
 
 	domains := map[string]int64{}
-	for _, pair := range strings.Split(env.String("TRACEY_VERIFIED_DOMAINS", ""), ",") {
+	for _, pair := range strings.Split(env.String("SPANLEY_VERIFIED_DOMAINS", ""), ",") {
 		domain, id, ok := strings.Cut(strings.TrimSpace(pair), "=")
 		if n, err := strconv.ParseInt(id, 10, 64); ok && err == nil && n > 0 {
 			domains[strings.ToLower(domain)] = n
 		}
 	}
 	environment := env.String("APP_ENV", "production")
-	store := tracey.NewTraceStore(s3Disk, s3Bucket != "")
+	store := spanley.NewTraceStore(s3Disk, s3Bucket != "")
 	store.AllowLocalFallback = environment == "local" || environment == "testing"
 	return Services{
 		Production:            environment != "local" && environment != "testing",
 		MailConfigured:        env.String("MAIL_MAILER", "log") != "log",
-		BootstrapToken:        env.String("TRACEY_BOOTSTRAP_TOKEN", ""),
+		BootstrapToken:        env.String("SPANLEY_BOOTSTRAP_TOKEN", ""),
 		VerifiedDomains:       domains,
-		MultiTenant:           env.Bool("TRACEY_MULTI_TENANT", false),
+		MultiTenant:           env.Bool("SPANLEY_MULTI_TENANT", false),
 		AppURL:                env.String("APP_URL", "http://localhost:8000"),
 		GoogleOAuthEnabled:    googleConfigured,
 		TraceStore:            store,
-		Pricing:               tracey.NewPricing(),
+		Pricing:               spanley.NewPricing(),
 		S3Bucket:              s3Bucket,
 		S3Region:              s3Region,
 		S3Endpoint:            s3Endpoint,

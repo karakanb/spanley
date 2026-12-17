@@ -18,7 +18,7 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 const chunkSize = 1000
@@ -59,7 +59,7 @@ type Event struct {
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -104,11 +104,11 @@ func Index(r *web.Request) *web.Response {
 	var count int
 	var size, last int64
 	var ids []int64
-	for ref, err := range refs.Cursor[tracey.EventRef](r) {
+	for ref, err := range refs.Cursor[spanley.EventRef](r) {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if count >= chunkSize || count > 0 && size+ref.RawBytes > tracey.EventPageBytes {
+		if count >= chunkSize || count > 0 && size+ref.RawBytes > spanley.EventPageBytes {
 			if !plan {
 				next = &last
 				break
@@ -146,7 +146,7 @@ func Index(r *web.Request) *web.Response {
 				failed[i] = true
 				return
 			}
-			display, omitted, clipped := tracey.DisplayPayload(session.AgentType, payload)
+			display, omitted, clipped := spanley.DisplayPayload(session.AgentType, payload)
 			if omitted {
 				display = json.RawMessage(`null`)
 			}
@@ -211,7 +211,7 @@ func acceptsGzip(header string) bool {
 // Show returns one event with its complete, unclipped payload.
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := tracey.ActiveOrganization(r, user)
+	org, _, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}

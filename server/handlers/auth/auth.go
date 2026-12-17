@@ -22,7 +22,7 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func ShowLogin(r *web.Request) *web.Response {
@@ -155,7 +155,7 @@ func Register(r *web.Request) *web.Response {
 		if err := model.Create(ctx, &user); err != nil {
 			return err
 		}
-		org, err = tracey.CreateOrganizationForUser(ctx, &user, form.OrganizationName, nil)
+		org, err = spanley.CreateOrganizationForUser(ctx, &user, form.OrganizationName, nil)
 		return err
 	})
 	if errors.Is(err, closed) {
@@ -169,7 +169,7 @@ func Register(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "user.registered", "user", user.AuthIdentifier(), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "user.registered", "user", user.AuthIdentifier(), map[string]any{
 		"email": user.Email,
 	}, r.IP())
 
@@ -276,7 +276,7 @@ func findOrCreateSocialUser(ctx context.Context, profile *social.Profile) (*mode
 		if err := model.Create(tx, &user); err != nil {
 			return err
 		}
-		_, err := tracey.AddMemberToOrganization(tx, &org, &user, models.RoleMember, nil, nil, nil)
+		_, err := spanley.AddMemberToOrganization(tx, &org, &user, models.RoleMember, nil, nil, nil)
 		return err
 	})
 	return &user, err

@@ -1,10 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const base = (process.env.DOCS_BASE || '/tracey').replace(/\/$/, '') + '/';
-const site = new URL(process.env.DOCS_SITE || 'https://karakanb.github.io');
+const base = (process.env.DOCS_BASE || '/').replace(/\/$/, '') + '/';
+const site = new URL(process.env.DOCS_SITE || 'https://spanley.dev');
 const files = readdirSync('dist', { recursive: true }).filter(x => x.endsWith('.html'));
-if (!files.includes('index.html') || !existsSync('dist/pagefind/pagefind.js')) throw Error('Missing index or search');
+if (!files.includes('index.html') || !files.includes('docs/index.html') || !existsSync('dist/pagefind/pagefind.js')) {
+  throw Error('Missing index, docs index, or search');
+}
 for (const file of files) {
   const html = readFileSync(join('dist', file), 'utf8');
   for (const [, href] of html.matchAll(/<(?:a|link|script|img)\b[^>]*?\s(?:href|src)="([^"]+)"/g)) {

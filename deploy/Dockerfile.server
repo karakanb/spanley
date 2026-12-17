@@ -15,12 +15,12 @@ RUN mkdir -p /empty/app/private /empty/framework /empty/logs && go mod download 
 COPY server/ ./
 COPY --from=frontend /src/public/build ./public/build
 ARG TARGETOS TARGETARCH
-RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /tracey-server .
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /spanley-server .
 
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
-LABEL org.opencontainers.image.source="https://github.com/karakanb/tracey" org.opencontainers.image.licenses="Apache-2.0"
+LABEL org.opencontainers.image.source="https://github.com/karakanb/spanley" org.opencontainers.image.licenses="Apache-2.0"
 WORKDIR /app
-COPY --from=backend /tracey-server /app/tracey-server
+COPY --from=backend /spanley-server /app/spanley-server
 COPY --from=frontend /src/public ./public
 COPY --from=backend /src/resources/views ./resources/views
 COPY LICENSE NOTICE ./
@@ -28,4 +28,4 @@ COPY server/LICENSE.md ./LICENSE.laravel
 COPY --chown=10001:10001 --from=backend /empty /app/storage
 USER 10001:10001
 EXPOSE 8000
-CMD ["/app/tracey-server","serve","--host","0.0.0.0","--port","8000"]
+CMD ["/app/spanley-server","serve","--host","0.0.0.0","--port","8000"]

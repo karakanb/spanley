@@ -20,12 +20,12 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,7 +80,7 @@ type UpdateDeviceForm struct {
 
 func Update(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -160,7 +160,7 @@ func Update(r *web.Request) *web.Response {
 	if n != 1 {
 		return web.Abort(http.StatusConflict)
 	}
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "device.updated", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "device.updated", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
 		"status":         status,
 		"watched_agents": agents,
 	}, r.IP())
@@ -171,7 +171,7 @@ func Update(r *web.Request) *web.Response {
 
 func Destroy(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -199,7 +199,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "device.revoked", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "device.revoked", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
 		"hostname": dev.Hostname,
 	}, r.IP())
 
@@ -223,7 +223,7 @@ func (f *CreateEnrollmentTokenForm) Rules() validation.Rules {
 
 func CreateEnrollmentToken(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -241,7 +241,7 @@ func CreateEnrollmentToken(r *web.Request) *web.Response {
 			return web.Abort(http.StatusNotFound)
 		}
 	}
-	raw, prefix, hash, err := tracey.GenerateToken(tracey.PrefixEnrollmentToken)
+	raw, prefix, hash, err := spanley.GenerateToken(spanley.PrefixEnrollmentToken)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -272,7 +272,7 @@ func CreateEnrollmentToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "enrollment_token.created", "enrollment_token", strconv.FormatInt(token.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "enrollment_token.created", "enrollment_token", strconv.FormatInt(token.ID, 10), map[string]any{
 		"name":   token.Name,
 		"scopes": scopes,
 	}, r.IP())
@@ -284,7 +284,7 @@ func CreateEnrollmentToken(r *web.Request) *web.Response {
 
 func RevokeEnrollmentToken(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -313,7 +313,7 @@ func RevokeEnrollmentToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "enrollment_token.revoked", "enrollment_token", strconv.FormatInt(tok.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "enrollment_token.revoked", "enrollment_token", strconv.FormatInt(tok.ID, 10), map[string]any{
 		"name": tok.Name,
 	}, r.IP())
 
@@ -334,7 +334,7 @@ func (f *IssueCommandForm) Rules() validation.Rules {
 
 func IssueCommand(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, member, err := tracey.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -400,7 +400,7 @@ func IssueCommand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, nil, "device.command_issued", "device_command", strconv.FormatInt(cmd.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "device.command_issued", "device_command", strconv.FormatInt(cmd.ID, 10), map[string]any{
 		"device_id":    dev.ID,
 		"hostname":     dev.Hostname,
 		"command_type": form.CommandType,
@@ -416,7 +416,7 @@ type DeviceAuthQuery struct {
 
 func ShowDeviceAuth(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	orgs, _ := tracey.UserOrganizations(r, user.ID)
+	orgs, _ := spanley.UserOrganizations(r, user.ID)
 	q, _ := r.Query[DeviceAuthQuery]()
 
 	var pending *models.DeviceAuthCode
@@ -462,7 +462,7 @@ func ApproveDeviceAuth(r *web.Request) *web.Response {
 		WhereEq("status", "pending").
 		First(r)
 	if err != nil || time.Now().UTC().After(authCode.ExpiresAt) {
-		return web.Invalid("user_code", "Code is invalid or has expired. Run `tracey login` again.")
+		return web.Invalid("user_code", "Code is invalid or has expired. Run `spanley login` again.")
 	}
 
 	if form.Decision == "deny" {
@@ -490,7 +490,7 @@ func ApproveDeviceAuth(r *web.Request) *web.Response {
 		}
 		org = member.Organization
 	} else {
-		org, _, err = tracey.ActiveOrganization(r, user)
+		org, _, err = spanley.ActiveOrganization(r, user)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -508,7 +508,7 @@ func ApproveDeviceAuth(r *web.Request) *web.Response {
 	if len(scopes) == 0 {
 		return web.Invalid("scopes", "Select a requested scope.")
 	}
-	rawToken, prefix, hash, err := tracey.GenerateToken(tracey.PrefixDeviceToken)
+	rawToken, prefix, hash, err := spanley.GenerateToken(spanley.PrefixDeviceToken)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -567,7 +567,7 @@ func ApproveDeviceAuth(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tracey.RecordAudit(r, org.ID, &user.ID, &dev.ID, "device.authorized_via_cli", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
+	spanley.RecordAudit(r, org.ID, &user.ID, &dev.ID, "device.authorized_via_cli", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
 		"hostname": dev.Hostname,
 		"scopes":   scopes,
 	}, ip)

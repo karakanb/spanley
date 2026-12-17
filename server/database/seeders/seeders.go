@@ -13,7 +13,7 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 var All = []laravel.Seeder{
@@ -25,7 +25,7 @@ func database(ctx context.Context) error {
 		return fmt.Errorf("demo seeding is disabled outside local and testing environments")
 	}
 	// Idempotent check: skip if demo admin already exists.
-	if exists, _ := model.Query[models.User]().WhereEq("email", "admin@tracey.dev").Exists(ctx); exists {
+	if exists, _ := model.Query[models.User]().WhereEq("email", "admin@spanley.dev").Exists(ctx); exists {
 		return nil
 	}
 
@@ -38,7 +38,7 @@ func database(ctx context.Context) error {
 
 	admin := models.User{
 		Name:            "Alex Rivera",
-		Email:           "admin@tracey.dev",
+		Email:           "admin@spanley.dev",
 		EmailVerifiedAt: &now,
 		Password:        &pwHash,
 
@@ -49,7 +49,7 @@ func database(ctx context.Context) error {
 	}
 
 	domain := "acme.dev"
-	org, err := tracey.CreateOrganizationForUser(ctx, &admin, "Acme Engineering", &domain)
+	org, err := spanley.CreateOrganizationForUser(ctx, &admin, "Acme Engineering", &domain)
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func database(ctx context.Context) error {
 			return err
 		}
 		dept, title := tm.Dept, tm.Title
-		if _, err := tracey.AddMemberToOrganization(ctx, org, &u, tm.Role, &dept, &title, nil); err != nil {
+		if _, err := spanley.AddMemberToOrganization(ctx, org, &u, tm.Role, &dept, &title, nil); err != nil {
 			return err
 		}
 		_ = model.Create(ctx, &models.TeamMember{OrganizationID: org.ID, TeamID: tm.TeamID, UserID: u.ID, Role: "member"})
@@ -103,7 +103,7 @@ func database(ctx context.Context) error {
 	}
 
 	// Create a default MDM Enrollment Token.
-	_, enrPrefix, enrHash, _ := tracey.GenerateToken(tracey.PrefixEnrollmentToken)
+	_, enrPrefix, enrHash, _ := spanley.GenerateToken(spanley.PrefixEnrollmentToken)
 	exp := now.AddDate(0, 3, 0)
 	enrTok := models.EnrollmentToken{
 		OrganizationID:  org.ID,
@@ -118,7 +118,7 @@ func database(ctx context.Context) error {
 	_ = model.Create(ctx, &enrTok)
 
 	// Create pending invitation.
-	invTok, _ := tracey.GenerateHex(24)
+	invTok, _ := spanley.GenerateHex(24)
 	_ = model.Create(ctx, &models.OrganizationInvitation{
 		OrganizationID:  org.ID,
 		TeamID:          &aiTeam.ID,
@@ -160,7 +160,7 @@ func database(ctx context.Context) error {
 
 	var devices []*models.Device
 	for _, sd := range seedDevs {
-		_, pfx, h, _ := tracey.GenerateToken(tracey.PrefixDeviceToken)
+		_, pfx, h, _ := spanley.GenerateToken(spanley.PrefixDeviceToken)
 		seen := now.Add(-sd.Ago)
 		ip := "10.24.0.14"
 		email := sd.User.Email
@@ -192,7 +192,7 @@ func database(ctx context.Context) error {
 	}
 
 	// Seed rich coding agent sessions across all 5 coding agents over the last 10 days.
-	store := tracey.NewTraceStore("s3", false)
+	store := spanley.NewTraceStore("s3", false)
 	type seedSession struct {
 		DeviceIdx int
 		Agent     string
@@ -206,7 +206,7 @@ func database(ctx context.Context) error {
 		Model     string
 		Version   string
 		DaysAgo   int
-		Events    []tracey.IngestEventInput
+		Events    []spanley.IngestEventInput
 	}
 
 	mkRaw := func(m map[string]any) json.RawMessage {
@@ -226,7 +226,7 @@ func database(ctx context.Context) error {
 			Source:  "/Users/alex/.claude/projects/-Users-alex-code-billing-api/cc-9a4e1f20-88b1-4a9c.jsonl",
 			Workdir: "/Users/alex/code/billing-api", Project: "billing-api", Repo: "acme/billing-api", Branch: "feat/pg-pool-metrics",
 			Model: "claude-sonnet-4-6", Version: "2.1.44", DaysAgo: 0,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "off:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Audit our Postgres pool settings in internal/db/pool.go and expose Prometheus pool saturation gauges.", SourceOffset: 0, OccurredAt: ts(0, 48), RawPayload: mkRaw(map[string]any{"type": "user", "sessionId": "cc-9a4e1f20-88b1-4a9c", "cwd": "/Users/alex/code/billing-api", "gitBranch": "feat/pg-pool-metrics", "message": map[string]any{"role": "user", "content": "Audit our Postgres pool settings in internal/db/pool.go and expose Prometheus pool saturation gauges."}})},
 				{EventKey: "off:412", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "claude-sonnet-4-6", ToolName: "Read", ContentPreview: "Read internal/db/pool.go (lines 1-140)", InputTokens: 14820, OutputTokens: 320, CacheReadTokens: 8200, SourceOffset: 412, OccurredAt: ts(0, 47), RawPayload: mkRaw(map[string]any{"type": "assistant", "tool": "Read", "input": map[string]any{"file_path": "internal/db/pool.go"}})},
 				{EventKey: "off:1920", Sequence: 3, EventType: "tool_use", Role: "assistant", Model: "claude-sonnet-4-6", ToolName: "Edit", ContentPreview: "Updated MaxConns=40, MaxConnIdleTime=5m and registered db_pool_wait_duration_seconds histogram.", InputTokens: 19200, OutputTokens: 1140, CacheReadTokens: 14100, SourceOffset: 1920, OccurredAt: ts(0, 44), RawPayload: mkRaw(map[string]any{"type": "assistant", "tool": "Edit", "input": map[string]any{"file_path": "internal/db/pool.go", "summary": "Register Prometheus pool gauges and tune MaxConns"}})},
@@ -240,7 +240,7 @@ func database(ctx context.Context) error {
 			Source:  "/Users/maya/.gemini/antigravity-cli/brain/fbcf6e90-eb03-43fb-beef/.system_generated/logs/transcript.jsonl",
 			Workdir: "/Users/maya/code/infra-terraform", Project: "infra-terraform", Repo: "acme/infra-terraform", Branch: "feat/s3-crr-kms",
 			Model: "gemini-3-pro", Version: "2.4.0", DaysAgo: 0,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "step:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Create a reusable Terraform module under modules/s3-replicated-bucket with cross-region replication from us-east-1 to eu-central-1 using customer-managed KMS keys.", SourceOffset: 0, OccurredAt: ts(0, 95), RawPayload: mkRaw(map[string]any{"step_index": 0, "type": "USER_INPUT", "content": "Create a reusable Terraform module under modules/s3-replicated-bucket with cross-region replication."})},
 				{EventKey: "step:1", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "gemini-3-pro", ToolName: "write_file", ContentPreview: "Created modules/s3-replicated-bucket/main.tf with versioning, KMS SSE, and replication IAM policy.", InputTokens: 28400, OutputTokens: 2420, CacheReadTokens: 16200, SourceOffset: 520, OccurredAt: ts(0, 92), RawPayload: mkRaw(map[string]any{"step_index": 1, "type": "PLANNER_RESPONSE", "tool_calls": []string{"write_file"}, "input_tokens": 28400, "output_tokens": 2420})},
 				{EventKey: "step:2", Sequence: 3, EventType: "tool_use", Role: "assistant", Model: "gemini-3-pro", ToolName: "run_command", ContentPreview: "terraform fmt -check && terraform validate -> Success! The configuration is valid.", InputTokens: 31200, OutputTokens: 540, CacheReadTokens: 26800, SourceOffset: 3180, OccurredAt: ts(0, 89), RawPayload: mkRaw(map[string]any{"step_index": 2, "type": "PLANNER_RESPONSE", "tool_calls": []string{"run_command"}, "exit_code": 0})},
@@ -253,7 +253,7 @@ func database(ctx context.Context) error {
 			Source:  "/home/liam/.codex/sessions/2026/12/14/rollout-2026-12-14T16-38-19-01a274c6.jsonl",
 			Workdir: "/home/liam/src/realtime-hub", Project: "realtime-hub", Repo: "acme/realtime-hub", Branch: "fix/ws-fanout-race",
 			Model: "gpt-5.3-codex", Version: "0.91.2", DaysAgo: 1,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "ord:0", Sequence: 1, EventType: "system", Role: "system", ContentPreview: "Codex session started in /home/liam/src/realtime-hub on branch fix/ws-fanout-race", SourceOffset: 0, OccurredAt: ts(1, 180), RawPayload: mkRaw(map[string]any{"type": "session_meta", "payload": map[string]any{"cwd": "/home/liam/src/realtime-hub", "cli_version": "0.91.2"}})},
 				{EventKey: "ord:1", Sequence: 2, EventType: "user_message", Role: "user", ContentPreview: "We're seeing sporadic concurrent map writes in hub/presence.go under 5k concurrent sockets. Find and fix the lock ordering issue.", SourceOffset: 380, OccurredAt: ts(1, 179), RawPayload: mkRaw(map[string]any{"type": "response_item", "payload": map[string]any{"type": "message", "role": "user", "content": "Fix concurrent map write in hub/presence.go"}})},
 				{EventKey: "ord:2", Sequence: 3, EventType: "thinking", Role: "assistant", Model: "gpt-5.3-codex", ContentPreview: "Inspecting hub/presence.go: Broadcast() reads room.clients outside RLock while Disconnect() mutates the map during ping timeout.", InputTokens: 16400, OutputTokens: 890, CacheReadTokens: 9800, SourceOffset: 940, OccurredAt: ts(1, 177), RawPayload: mkRaw(map[string]any{"type": "response_item", "payload": map[string]any{"type": "reasoning", "summary": "Lock ordering analysis"}})},
@@ -267,7 +267,7 @@ func database(ctx context.Context) error {
 			Source:  "/home/priya/.local/share/opencode/opencode.db#session:oc-ses_01k9x8p4w2m7n5q1",
 			Workdir: "/home/priya/ml/agent-evals", Project: "agent-evals", Repo: "acme/agent-evals", Branch: "feat/streaming-evals",
 			Model: "claude-opus-4-6", Version: "1.4.8", DaysAgo: 1,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "msg:1", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Add a streaming evaluator harness that scores tool call precision and records P50/P95/P99 time-to-first-tool-call.", SourceOffset: 1, OccurredAt: ts(1, 60), RawPayload: mkRaw(map[string]any{"table": "message", "role": "user", "session_id": "oc-ses_01k9x8p4w2m7n5q1"})},
 				{EventKey: "msg:2", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "claude-opus-4-6", ToolName: "edit", ContentPreview: "Updated evals/runner.py with streaming callback hooks and HDR histogram percentile reporter.", InputTokens: 34200, OutputTokens: 2890, CacheReadTokens: 22100, CacheWriteTokens: 4200, SourceOffset: 2, OccurredAt: ts(1, 56), RawPayload: mkRaw(map[string]any{"table": "part", "type": "tool", "tool": "edit"})},
 				{EventKey: "msg:3", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "claude-opus-4-6", ContentPreview: "Implemented streaming tool-call scoring in `evals/runner.py` with P50/P95/P99 latency output and 18 passing pytest cases.", InputTokens: 38100, OutputTokens: 920, CacheReadTokens: 31400, SourceOffset: 3, OccurredAt: ts(1, 52), RawPayload: mkRaw(map[string]any{"table": "message", "role": "assistant"})},
@@ -279,7 +279,7 @@ func database(ctx context.Context) error {
 			Source:  "/Users/elena/Library/Application Support/Claude/local-agent-mode-sessions/org/usr/local_e89ba05d/audit.jsonl",
 			Workdir: "/Users/elena/Documents/SOC2-Q4-Evidence", Project: "SOC2-Q4-Evidence", Repo: "acme/security-docs", Branch: "main",
 			Model: "claude-sonnet-4-6", Version: "cowork-1.8", DaysAgo: 2,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "cw:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Review the access-control exports in this folder and generate a clean SOC2 CC6.1 evidence summary markdown table.", SourceOffset: 0, OccurredAt: ts(2, 240), RawPayload: mkRaw(map[string]any{"type": "user", "cowork": true, "sessionId": "local_e89ba05d-3d1b-4925-89b7"})},
 				{EventKey: "cw:1", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "claude-sonnet-4-6", ToolName: "workspace_read", ContentPreview: "Scanned 14 access review CSV files in SOC2-Q4-Evidence/iam-exports/", InputTokens: 18900, OutputTokens: 760, CacheReadTokens: 6400, SourceOffset: 490, OccurredAt: ts(2, 238), RawPayload: mkRaw(map[string]any{"type": "tool_use", "name": "workspace_read", "files": 14})},
 				{EventKey: "cw:2", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "claude-sonnet-4-6", ContentPreview: "Generated `CC6.1-evidence-summary.md` verifying 100% MFA coverage across 482 Google Workspace accounts and 0 stale admin tokens.", InputTokens: 24100, OutputTokens: 1480, CacheReadTokens: 17900, SourceOffset: 2150, OccurredAt: ts(2, 235), RawPayload: mkRaw(map[string]any{"type": "assistant", "summary": "Generated CC6.1 evidence summary"})},
@@ -291,7 +291,7 @@ func database(ctx context.Context) error {
 			Source:  "/Users/alex/.claude/projects/-Users-alex-code-billing-api/cc-7b12c09f-22a4-4f10.jsonl",
 			Workdir: "/Users/alex/code/billing-api", Project: "billing-api", Repo: "acme/billing-api", Branch: "feat/webhook-idempotency",
 			Model: "claude-sonnet-4-6", Version: "2.1.44", DaysAgo: 3,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "off:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Ensure Stripe webhook handler deduplicates event IDs atomically in Postgres.", SourceOffset: 0, OccurredAt: ts(3, 120), RawPayload: mkRaw(map[string]any{"type": "user"})},
 				{EventKey: "off:610", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "claude-sonnet-4-6", ToolName: "Edit", ContentPreview: "Added INSERT ... ON CONFLICT (stripe_event_id) DO NOTHING guard in handlers/webhooks/stripe.go", InputTokens: 15200, OutputTokens: 1380, CacheReadTokens: 11200, SourceOffset: 610, OccurredAt: ts(3, 117), RawPayload: mkRaw(map[string]any{"type": "assistant", "tool": "Edit"})},
 				{EventKey: "off:2900", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "claude-sonnet-4-6", ContentPreview: "Webhook deduplication is live with concurrent replay tests passing.", InputTokens: 17900, OutputTokens: 420, CacheReadTokens: 14600, SourceOffset: 2900, OccurredAt: ts(3, 115), RawPayload: mkRaw(map[string]any{"type": "assistant"})},
@@ -303,7 +303,7 @@ func database(ctx context.Context) error {
 			Source:  "/Users/maya/.codex/sessions/2026/12/10/rollout-2026-12-10T11-12-00-88f4c102.jsonl",
 			Workdir: "/Users/maya/code/infra-terraform", Project: "infra-terraform", Repo: "acme/infra-terraform", Branch: "perf/docker-buildkit",
 			Model: "gpt-5.3-codex", Version: "0.91.1", DaysAgo: 4,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "ord:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Cut CI container build times from 4m down to <45s using BuildKit cache mounts.", SourceOffset: 0, OccurredAt: ts(4, 300), RawPayload: mkRaw(map[string]any{"type": "message", "role": "user"})},
 				{EventKey: "ord:1", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "gpt-5.3-codex", ToolName: "shell", ContentPreview: "Added --mount=type=cache,target=/root/.cache/go-build and /go/pkg/mod across 6 Dockerfiles.", InputTokens: 19400, OutputTokens: 1190, CacheReadTokens: 12100, SourceOffset: 880, OccurredAt: ts(4, 294), RawPayload: mkRaw(map[string]any{"type": "function_call", "name": "shell"})},
 				{EventKey: "ord:2", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "gpt-5.3-codex", ContentPreview: "Build times dropped from 4m12s to 34s on warm cache!", InputTokens: 20800, OutputTokens: 390, CacheReadTokens: 16200, SourceOffset: 2450, OccurredAt: ts(4, 290), RawPayload: mkRaw(map[string]any{"type": "message", "role": "assistant"})},
@@ -315,7 +315,7 @@ func database(ctx context.Context) error {
 			Source:  "/home/liam/.gemini/antigravity-cli/brain/44c912ab-9d01-41ee-8122/.system_generated/logs/transcript.jsonl",
 			Workdir: "/home/liam/src/customer-portal", Project: "customer-portal", Repo: "acme/customer-portal", Branch: "feat/dark-ui-refresh",
 			Model: "gemini-3-pro", Version: "2.4.0", DaysAgo: 5,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "step:0", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Upgrade customer-portal from Tailwind v3 to v4 and standardize dark mode tokens.", SourceOffset: 0, OccurredAt: ts(5, 200), RawPayload: mkRaw(map[string]any{"type": "USER_INPUT"})},
 				{EventKey: "step:1", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "gemini-3-pro", ToolName: "edit_file", ContentPreview: "Migrated theme tokens to @theme inline in app.css and verified Vite production bundle.", InputTokens: 26700, OutputTokens: 2110, CacheReadTokens: 18400, SourceOffset: 1120, OccurredAt: ts(5, 194), RawPayload: mkRaw(map[string]any{"type": "PLANNER_RESPONSE", "tool": "edit_file"})},
 				{EventKey: "step:2", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "gemini-3-pro", ContentPreview: "Tailwind v4 migration complete with zero TypeScript or lint errors.", InputTokens: 28100, OutputTokens: 510, CacheReadTokens: 24900, SourceOffset: 3820, OccurredAt: ts(5, 190), RawPayload: mkRaw(map[string]any{"type": "PLANNER_RESPONSE"})},
@@ -327,7 +327,7 @@ func database(ctx context.Context) error {
 			Source:  "/home/priya/.local/share/opencode/opencode.db#session:oc-ses_01k9u2r8k1v4b8z9",
 			Workdir: "/home/priya/ml/agent-evals", Project: "agent-evals", Repo: "acme/agent-evals", Branch: "exp/fp8-kv-cache",
 			Model: "claude-opus-4-6", Version: "1.4.8", DaysAgo: 7,
-			Events: []tracey.IngestEventInput{
+			Events: []spanley.IngestEventInput{
 				{EventKey: "msg:1", Sequence: 1, EventType: "user_message", Role: "user", ContentPreview: "Write a reproducible throughput sweep comparing bf16 vs fp8 KV cache at 32k context.", SourceOffset: 1, OccurredAt: ts(7, 100), RawPayload: mkRaw(map[string]any{"role": "user"})},
 				{EventKey: "msg:2", Sequence: 2, EventType: "tool_use", Role: "assistant", Model: "claude-opus-4-6", ToolName: "bash", ContentPreview: "Ran sweep: FP8 KV-cache increased max concurrency by 1.85x with <0.3% eval delta.", InputTokens: 29400, OutputTokens: 1940, CacheReadTokens: 21000, SourceOffset: 2, OccurredAt: ts(7, 94), RawPayload: mkRaw(map[string]any{"tool": "bash"})},
 				{EventKey: "msg:3", Sequence: 3, EventType: "assistant_message", Role: "assistant", Model: "claude-opus-4-6", ContentPreview: "Results saved to benchmarks/fp8-kv-report.json — recommending FP8 KV cache for staging.", InputTokens: 31200, OutputTokens: 690, CacheReadTokens: 27400, SourceOffset: 3, OccurredAt: ts(7, 90), RawPayload: mkRaw(map[string]any{"role": "assistant"})},
@@ -337,8 +337,8 @@ func database(ctx context.Context) error {
 
 	for _, ss := range sessionsToSeed {
 		dev := devices[ss.DeviceIdx]
-		_, err := tracey.IngestBatch(ctx, store, services.From(ctx).Pricing, org, dev, tracey.IngestBatchRequest{
-			Sessions: []tracey.IngestSessionInput{
+		_, err := spanley.IngestBatch(ctx, store, services.From(ctx).Pricing, org, dev, spanley.IngestBatchRequest{
+			Sessions: []spanley.IngestSessionInput{
 				{
 					AgentType:         ss.Agent,
 					ExternalSessionID: ss.ExtID,
@@ -364,7 +364,7 @@ func database(ctx context.Context) error {
 
 	// Add a completed sample device command for auditability.
 	exitZero := 0
-	cmdOut := "Tracey Daemon v0.1.0\nHost: alex-mbp.local (darwin/arm64)\nDiscovered sources: claude_code=18, claude_cowork=3, antigravity=12, codex=9, opencode=1\nQueue backlog: 0 bytes"
+	cmdOut := "Spanley Daemon v0.1.0\nHost: alex-mbp.local (darwin/arm64)\nDiscovered sources: claude_code=18, claude_cowork=3, antigravity=12, codex=9, opencode=1\nQueue backlog: 0 bytes"
 	doneAt := now.Add(-10 * time.Minute)
 	_ = model.Create(ctx, &models.DeviceCommand{
 		OrganizationID: org.ID,
@@ -380,7 +380,7 @@ func database(ctx context.Context) error {
 		CompletedAt:    &doneAt,
 	})
 
-	tracey.RecordAudit(ctx, org.ID, &admin.ID, nil, "organization.seeded", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
+	spanley.RecordAudit(ctx, org.ID, &admin.ID, nil, "organization.seeded", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
 		"sessions": len(sessionsToSeed),
 		"devices":  len(devices),
 	}, "127.0.0.1")

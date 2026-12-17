@@ -26,7 +26,7 @@ var Organization = factory.New(func(fake *factory.Faker) models.Organization {
 })
 
 var Device = factory.New(func(fake *factory.Faker) models.Device {
-	rawToken := "tracey_dev_" + uuid.NewString()
+	rawToken := "spanley_dev_" + uuid.NewString()
 	sum := sha256.Sum256([]byte(rawToken))
 	return models.Device{
 		Name:          fake.Word() + "-macbook-pro",

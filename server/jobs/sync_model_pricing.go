@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/services"
-	"app/tracey"
+	"app/spanley"
 )
 
 // SyncModelPricing fetches model prices from models.dev and re-prices stored events whose prices changed.
@@ -24,8 +24,8 @@ func (SyncModelPricing) JobOptions() queue.Options {
 }
 
 func (SyncModelPricing) Handle(ctx context.Context) error {
-	_, err := tracey.SyncPricing(ctx, services.From(ctx).Pricing, 0, false)
-	if errors.Is(err, tracey.ErrPricingBusy) {
+	_, err := spanley.SyncPricing(ctx, services.From(ctx).Pricing, 0, false)
+	if errors.Is(err, spanley.ErrPricingBusy) {
 		return nil
 	}
 	return err

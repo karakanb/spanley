@@ -140,7 +140,7 @@ export default function AppLayout({
                     <div className="grid min-w-0 flex-1 leading-tight">
                         <span className="truncate text-sm font-medium">{orgName}</span>
                         <span className="truncate text-xs text-muted-foreground">
-                            {multiTenant ? 'Tracey Cloud' : 'Tracey Self-hosted'}
+                            {multiTenant ? 'Spanley Cloud' : 'Spanley Self-hosted'}
                         </span>
                     </div>
                     <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
@@ -213,7 +213,7 @@ export default function AppLayout({
 
     return (
         <TooltipProvider>
-            <Head title={`${title} · Tracey`} />
+            <Head title={`${title} · Spanley`} />
             <div className="flex min-h-screen bg-background">
                 {/* Sidebar */}
                 <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">

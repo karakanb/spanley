@@ -1,9 +1,9 @@
 #!/bin/bash
 # Install the verified binary separately as a root-owned MDM payload.
 set -euo pipefail
-server="${4:-${TRACEY_SERVER:-}}"
-token="${5:-${TRACEY_ENROLL_TOKEN:-}}"
-bin=/usr/local/bin/tracey
+server="${4:-${SPANLEY_SERVER:-}}"
+token="${5:-${SPANLEY_ENROLL_TOKEN:-}}"
+bin=/usr/local/bin/spanley
 [[ "$(id -u)" == 0 && "$server" == https://?* && -n "$token" ]] || exit 2
 [[ -x "$bin" && ! -L "$bin" && "$(stat -f %u "$bin")" == 0 ]] || exit 2
 user="$(stat -f %Su /dev/console)"
@@ -11,8 +11,8 @@ user="$(stat -f %Su /dev/console)"
 uid_num="$(id -u "$user")"
 home="$(dscl . -read "/Users/$user" NFSHomeDirectory | cut -d ' ' -f2-)"
 [[ "$home" == /* ]] || exit 1
-if [[ ! -e "$home/.config/tracey/config.json" ]]; then
+if [[ ! -e "$home/.config/spanley/config.json" ]]; then
     printf '%s\n' "$token" | launchctl asuser "$uid_num" sudo -H -u "$user" -- "$bin" enroll --server "$server" --token-stdin
 fi
-unset token TRACEY_ENROLL_TOKEN
+unset token SPANLEY_ENROLL_TOKEN
 launchctl asuser "$uid_num" sudo -H -u "$user" -- "$bin" install-service

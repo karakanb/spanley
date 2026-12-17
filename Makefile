@@ -4,7 +4,7 @@ SHELL := /bin/bash
 VERSION ?= 0.1.0
 
 help:
-	@echo "Tracey Monorepo Commands:"
+	@echo "Spanley Monorepo Commands:"
 	@echo "  make dev            - Start the development server, queue worker and UI"
 	@echo "  make build          - Build production server binary + React assets + client CLI binary"
 	@echo "  make test           - Run Go and frontend tests, type checks and lint"
@@ -22,10 +22,10 @@ seed:
 	cd server && go run . db:seed
 
 server-build:
-	cd server && npm run build && go build -o ../bin/tracey-server .
+	cd server && npm run build && go build -o ../bin/spanley-server .
 
 client-build:
-	cd client && CGO_ENABLED=0 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../bin/tracey ./cmd/tracey
+	cd client && CGO_ENABLED=0 go build -ldflags="-s -w -X main.Version=$(VERSION)" -o ../bin/spanley ./cmd/spanley
 
 build: server-build client-build
 
@@ -44,8 +44,8 @@ docs-dev:
 	cd docs && npm run dev
 
 chart-test:
-	helm lint --strict charts/tracey
-	helm template smoke charts/tracey --set ingress.enabled=true,ingress.tlsSecret=tracey-tls >/dev/null
+	helm lint --strict charts/spanley
+	helm template smoke charts/spanley --set ingress.enabled=true,ingress.tlsSecret=spanley-tls >/dev/null
 
 smoke:
 	./scripts/smoke-compose.sh

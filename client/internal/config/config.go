@@ -40,19 +40,19 @@ func DefaultWatchedAgents() []string {
 }
 
 func DefaultConfigPath() string {
-	if p := os.Getenv("TRACEY_CONFIG"); p != "" {
+	if p := os.Getenv("SPANLEY_CONFIG"); p != "" {
 		return p
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".config", "tracey", "config.json")
+	return filepath.Join(home, ".config", "spanley", "config.json")
 }
 
 func DefaultStatePath() string {
-	if p := os.Getenv("TRACEY_STATE"); p != "" {
+	if p := os.Getenv("SPANLEY_STATE"); p != "" {
 		return p
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "tracey", "state.json")
+	return filepath.Join(home, ".local", "share", "spanley", "state.json")
 }
 
 func Load(path string) (*Config, error) {
@@ -105,7 +105,7 @@ func lock(path string) (*os.File, error) {
 	}
 	if err = tryLock(file); err != nil {
 		file.Close()
-		return nil, fmt.Errorf("cannot lock %s (another Tracey process may be active): %w", path, err)
+		return nil, fmt.Errorf("cannot lock %s (another Spanley process may be active): %w", path, err)
 	}
 	return file, nil
 }

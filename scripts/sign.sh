@@ -15,12 +15,12 @@ if [[ $version == *-rc.* ]]; then
   sign=(--key "$keydir/test.key" --signing-config "$keydir/offline.json")
   verify=(--key rehearsal.pub --insecure-ignore-tlog)
 else
-  [[ ${GITHUB_REF:-} == "refs/tags/v$version" && ${GITHUB_REPOSITORY:-} == karakanb/tracey ]]
+  [[ ${GITHUB_REF:-} == "refs/tags/v$version" && ${GITHUB_REPOSITORY:-} == karakanb/spanley ]]
   sign=()
-  verify=(--certificate-identity "https://github.com/karakanb/tracey/.github/workflows/release.yml@refs/tags/v$version"
+  verify=(--certificate-identity "https://github.com/karakanb/spanley/.github/workflows/release.yml@refs/tags/v$version"
     --certificate-oidc-issuer https://token.actions.githubusercontent.com)
 fi
-for asset in "tracey-$version-"{darwin-arm64,darwin-amd64,linux-amd64,linux-arm64,windows-amd64.exe} "tracey-$version.tgz" SHA256SUMS; do
+for asset in "spanley-$version-"{darwin-arm64,darwin-amd64,linux-amd64,linux-arm64,windows-amd64.exe} "spanley-$version.tgz" SHA256SUMS; do
   cosign sign-blob --yes "${sign[@]}" --bundle "$asset.sigstore.json" "$asset"
   cosign verify-blob "${verify[@]}" --bundle "$asset.sigstore.json" "$asset"
 done

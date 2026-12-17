@@ -7,7 +7,7 @@
 !server/package*.json
 !server/vite.config.ts
 !server/tsconfig.json
-!server/tracey/pricing/models-dev.json
+!server/spanley/pricing/models-dev.json
 !server/public/**
 !server/resources/**
 !LICENSE
