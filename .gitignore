@@ -43,6 +43,3 @@ docs/.astro/
 *.dump
 spanley-env.yaml
 values-prod.yaml
-
-# Wrangler local state
-.wrangler/
