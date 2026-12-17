@@ -1,0 +1,154 @@
+---
+import claudeCodeLogo from '../assets/agents/claude-code.svg';
+import codexLogo from '../assets/agents/codex.svg';
+import antigravityLogo from '../assets/agents/antigravity.svg';
+import opencodeLogo from '../assets/agents/opencode.svg';
+import claudeLogo from '../assets/agents/claude.svg';
+import mark from '../mark.svg';
+
+// Layout in SVG user units; the viewBox scales it to the container.
+const devices = [
+  { host: 'alex-mbp.local', os: 'macOS', logos: [claudeCodeLogo, codexLogo] },
+  { host: 'maya-mbp.local', os: 'macOS', logos: [antigravityLogo, claudeCodeLogo, opencodeLogo] },
+  { host: 'priya-xps', os: 'Linux', logos: [codexLogo, claudeLogo] },
+].map((d, i) => ({ ...d, y: 16 + i * 148 }));
+
+const DEVICE_W = 260;
+const DEVICE_H = 112;
+const server = { x: 420, y: 180, w: 240, h: 80 };
+const right = { x: 812, w: 260, h: 76 };
+const stores = [
+  { title: 'PostgreSQL 16', sub: 'metadata · transcripts', y: 40, dashed: false },
+  { title: 'S3 / R2 / MinIO', sub: 'raw payloads · optional', y: 182, dashed: true },
+  { title: 'Web dashboard', sub: 'search · analytics · devices', y: 324, dashed: false },
+];
+
+const mid = server.y + server.h / 2; // 220
+const inbound = devices.map((d, i) => {
+  const y0 = d.y + 56;
+  const y1 = mid - 20 + i * 20;
+  return `M${DEVICE_W} ${y0} C ${DEVICE_W + 80} ${y0}, ${server.x - 80} ${y1}, ${server.x} ${y1}`;
+});
+const sx = server.x + server.w;
+const outbound = stores.map((st, i) => {
+  const y0 = mid - 30 + i * 30;
+  const y1 = st.y + right.h / 2;
+  return `M${sx} ${y0} C ${sx + 76} ${y0}, ${right.x - 76} ${y1}, ${right.x} ${y1}`;
+});
+
+---
+<figure class="arch" aria-label="Spanley daemons on developer laptops send batched traces over HTTPS to the Spanley server, which stores them in PostgreSQL and optional object storage and serves the web dashboard.">
+  <div class="arch-scroll">
+    <svg viewBox="0 0 1072 440" role="img" aria-hidden="true">
+      <!-- edges -->
+      {inbound.map((d, i) => <path id={`in-${i}`} class="edge flow" d={d} />)}
+      {outbound.map((d, i) => <path id={`out-${i}`} class:list={['edge', 'flow', { dashed: stores[i].dashed }]} d={d} />)}
+
+      <!-- packets: daemon -> server -->
+      <g class="packets">
+        {inbound.map((_, i) =>
+          [0, 1].map((n) => (
+            <circle r="3" class="pkt in">
+              <animateMotion dur="2.6s" repeatCount="indefinite" begin={`${i * 0.7 + n * 1.3}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
+                <mpath href={`#in-${i}`} />
+              </animateMotion>
+            </circle>
+          ))
+        )}
+        {outbound.map((_, i) => (
+          <circle r="3" class:list={['pkt', i === 2 ? 'read' : 'out']}>
+            <animateMotion dur="2.2s" repeatCount="indefinite" begin={`${1.6 + i * 0.6}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
+              <mpath href={`#out-${i}`} />
+            </animateMotion>
+          </circle>
+        ))}
+      </g>
+
+      <!-- edge label -->
+      <g transform={`translate(${(DEVICE_W + server.x) / 2} ${mid})`}>
+        <rect x="-34" y="-11" width="68" height="22" rx="11" class="pill" />
+        <text class="mono xs muted" text-anchor="middle" y="4">HTTPS</text>
+      </g>
+
+      <!-- devices -->
+      {devices.map((d) => (
+        <g transform={`translate(0 ${d.y})`}>
+          <rect width={DEVICE_W} height={DEVICE_H} rx="10" class="box" />
+          <text x="18" y="28" class="mono sm fg">{d.host}</text>
+          <text x={DEVICE_W - 18} y="28" class="xs subtle" text-anchor="end">{d.os}</text>
+          {d.logos.map((logo, j) => (
+            <image href={logo.src} x={18 + j * 26} y="40" width="16" height="16" />
+          ))}
+          <rect x="14" y="70" width="160" height="26" rx="6" class="chip" />
+          <circle cx="29" cy="83" r="3" class="live" />
+          <circle cx="29" cy="83" r="3" class="live ring" />
+          <text x="40" y="87" class="mono xs fg">spanley daemon</text>
+        </g>
+      ))}
+      <text x="0" y="8" class="xs subtle label">Developer laptops</text>
+
+      <!-- server -->
+      <g transform={`translate(${server.x} ${server.y})`}>
+        <rect width={server.w} height={server.h} rx="12" class="box strong" />
+        <foreignObject width={server.w} height={server.h}>
+          <div class="server-title">
+            <img src={mark.src} width="24" height="24" alt="" />
+            <span>Spanley server</span>
+          </div>
+        </foreignObject>
+      </g>
+      <text x={server.x} y={server.y - 14} class="xs subtle label">Self-hosted</text>
+
+      <!-- stores -->
+      {stores.map((st) => (
+        <g transform={`translate(${right.x} ${st.y})`}>
+          <rect width={right.w} height={right.h} rx="10" class:list={['box', { dashed: st.dashed }]} />
+          <text x="18" y="32" class="sm fg strong-text">{st.title}</text>
+          <text x="18" y="54" class="xs subtle">{st.sub}</text>
+        </g>
+      ))}
+    </svg>
+  </div>
+</figure>
+
+<style>
+  .arch { margin: 0 0 56px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 32px; }
+  .arch-scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--sans); }
+  .mono { font-family: var(--mono); }
+  .xs { font-size: 12px; }
+  .sm { font-size: 14px; }
+  .server-title { height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--fg); letter-spacing: -0.01em; }
+  .server-title img { display: block; }
+  .fg { fill: var(--fg); }
+  .muted { fill: var(--muted); }
+  .subtle { fill: var(--subtle); }
+  .strong-text { font-weight: 600; }
+  .label { text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
+
+  .box { fill: var(--bg); stroke: var(--border-strong); stroke-width: 1; }
+  .box.strong { stroke: #3d3d3d; }
+  .box.dashed { stroke-dasharray: 4 4; }
+  .chip { fill: #141414; stroke: var(--border); stroke-width: 1; }
+  .pill { fill: var(--card); stroke: var(--border-strong); stroke-width: 1; }
+
+  .edge { fill: none; stroke: #3a3a3a; stroke-width: 1.5; }
+  .edge.flow { stroke-dasharray: 3 5; animation: dash 1.2s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
+
+  .pkt.in { fill: var(--accent); }
+  .pkt.out { fill: var(--fg); }
+  .pkt.read { fill: var(--muted); }
+
+  .live { fill: var(--accent); }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: ping 2s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes ping { 0% { transform: scale(1); opacity: .8; } 80%, 100% { transform: scale(3); opacity: 0; } }
+
+  @media (max-width: 860px) {
+    .arch { padding: 16px; margin-bottom: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .packets, .ring { display: none; }
+    .edge.flow { animation: none; }
+  }
+</style>

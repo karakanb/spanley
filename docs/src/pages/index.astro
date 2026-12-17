@@ -1,55 +1,384 @@
 ---
+import { Image } from 'astro:assets';
+import dashboard from '../assets/screenshots/dashboard.png';
+import sessions from '../assets/screenshots/sessions.png';
+import analytics from '../assets/screenshots/analytics.png';
+import devices from '../assets/screenshots/devices.png';
+import claudeCodeLogo from '../assets/agents/claude-code.svg';
+import codexLogo from '../assets/agents/codex.svg';
+import antigravityLogo from '../assets/agents/antigravity.svg';
+import opencodeLogo from '../assets/agents/opencode.svg';
+import claudeLogo from '../assets/agents/claude.svg';
+import ArchDiagram from '../components/ArchDiagram.astro';
+import mark from '../mark.svg';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const docs = (p = '') => `${base}/docs/${p}`;
+const github = 'https://github.com/karakanb/spanley';
+
+const shots = [
+  { id: 'overview', label: 'Overview', src: dashboard, alt: 'Spanley overview dashboard with sessions, tokens, spend and devices' },
+  { id: 'sessions', label: 'Sessions', src: sessions, alt: 'Spanley sessions list filtered by agent, repo and contributor' },
+  { id: 'analytics', label: 'Analytics', src: analytics, alt: 'Spanley analytics with token usage and spend by model' },
+  { id: 'devices', label: 'Devices', src: devices, alt: 'Spanley enrolled devices list' },
+];
+
+const agents = [
+  { name: 'Claude Code', logo: claudeCodeLogo },
+  { name: 'Codex', logo: codexLogo },
+  { name: 'Antigravity', logo: antigravityLogo },
+  { name: 'OpenCode', logo: opencodeLogo },
+  { name: 'Claude Cowork', logo: claudeLogo },
+];
+
+const features = [
+  { title: 'Searchable transcripts', body: 'Filter sessions by agent, repo, branch, model or teammate. Open any one to read prompts, responses, tool calls and raw events.' },
+  { title: 'Token and cost tracking', body: 'Daily activity, cached vs. uncached tokens and estimated spend, broken down by agent, model and project.' },
+  { title: 'Incremental sync', body: 'The daemon tracks file offsets per source and only uploads new events. Restarts and retries are deduplicated server-side.' },
+  { title: 'Secret redaction', body: 'Best-effort masking of tokens, keys and credentials on the laptop, before anything leaves the machine.' },
+  { title: 'Fleet management', body: 'Browser device login or headless enrollment tokens, Jamf Pro support, scoped device permissions and remote pause.' },
+  { title: 'Yours to run', body: 'One Go binary and PostgreSQL 16. Optional S3 or R2 for payloads. Docker Compose for one host, Helm for Kubernetes.' },
+];
+
+const deploy = [
+  { title: 'Docker Compose', body: 'Single host, up in a few minutes. Put Caddy or Nginx in front for TLS.', href: docs('quickstart/'), cmd: 'docker compose up -d' },
+  { title: 'Kubernetes', body: 'Helm chart with separate server and worker pods, external Postgres and S3.', href: docs('kubernetes/'), cmd: 'helm upgrade --install spanley ./charts/spanley' },
+  { title: 'Workstations', body: 'Signed client binaries, verified with Cosign. Roll out by hand or through MDM.', href: docs('clients/'), cmd: 'spanley install-service' },
+];
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Spanley</title>
+    <title>Spanley — session history for coding agents</title>
     <meta name="description" content="Self-hosted session history, transcript search, and spend tracking for coding agents." />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <style>
-      :root {
-        color-scheme: dark;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        background: #0a0a0a;
-        color: #f4f4f5;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      }
-      main {
-        text-align: center;
-        padding: 2rem;
-      }
-      h1 {
-        margin: 0 0 0.75rem;
-        font-size: 2rem;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-      }
-      a {
-        color: #a1a1aa;
-        text-decoration: none;
-        border-bottom: 1px solid #3f3f46;
-        padding-bottom: 2px;
-      }
-      a:hover {
-        color: #ffffff;
-        border-color: #ffffff;
-      }
-    </style>
+    <meta property="og:title" content="Spanley" />
+    <meta property="og:description" content="Self-hosted session history, transcript search, and spend tracking for coding agents." />
+    <link rel="icon" href={`${base}/favicon.ico`} sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
   </head>
   <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href={`${base}/`}>
+          <img src={mark.src} width="24" height="24" alt="" />
+          <span>Spanley</span>
+        </a>
+        <nav>
+          <a href={docs()}>Docs</a>
+          <a href={docs('quickstart/')}>Quickstart</a>
+          <a href={github} class="gh" aria-label="GitHub">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            <span>GitHub</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
     <main>
-      <h1>Spanley</h1>
-      <p><a href="/docs/">Documentation &rarr;</a></p>
+      <section class="hero wrap">
+        <p class="eyebrow"><span class="dot"></span> Open source · Apache 2.0 · Self-hosted</p>
+        <h1>Session history for your team's coding agents.</h1>
+        <p class="lede">
+          Spanley syncs{' '}{agents.map((a, i) => <Fragment><span class="agent"><img src={a.logo.src} width="16" height="16" alt="" />{a.name}</span>{i < agents.length - 2 ? ' ' : i === agents.length - 2 ? ' and ' : ''}</Fragment>)}{' '}traces
+          from developer laptops to a server you run. Search past sessions, inspect tool calls, and see where token spend goes.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href={docs('quickstart/')}>Get started</a>
+          <a class="btn" href={github}>View on GitHub</a>
+        </div>
+      </section>
+
+      <section class="wrap shots" aria-label="Screenshots">
+        <div class="tabs" role="tablist">
+          {shots.map((s, i) => (
+            <button type="button" role="tab" style="--p: 0" id={`tab-${s.id}`} aria-controls={`panel-${s.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{s.label}</button>
+          ))}
+        </div>
+        <div class="frame">
+          {shots.map((s, i) => (
+            <div class:list={['panel', { active: i === 0 }]} role="tabpanel" id={`panel-${s.id}`} aria-labelledby={`tab-${s.id}`} aria-hidden={i === 0 ? undefined : 'true'} inert={i !== 0}>
+              <Image src={s.src} alt={s.alt} widths={[800, 1280, 1920, 2560]} sizes="(max-width: 1120px) 100vw, 1072px" loading="eager" decoding="async" fetchpriority={i === 0 ? 'high' : 'low'} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="wrap section" id="features">
+        <div class="section-head">
+          <h2>What you get</h2>
+          <p>Agent traces live in JSONL and SQLite files scattered across laptops. Spanley puts them in one place.</p>
+        </div>
+        <div class="grid">
+          {features.map((f) => (
+            <div class="cell">
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="wrap section" id="how-it-works">
+        <div class="section-head">
+          <h2>How it works</h2>
+          <p>A small daemon on each machine, one server you control.</p>
+        </div>
+        <ArchDiagram />
+        <ol class="flow">
+          <li>
+            <span class="step">01</span>
+            <h3>Collect</h3>
+            <p>The <code>spanley</code> daemon watches local agent logs, keeps per-file cursors and masks secrets.</p>
+          </li>
+          <li>
+            <span class="step">02</span>
+            <h3>Sync</h3>
+            <p>Batches go over HTTPS to the server, which authenticates the device, rate limits and deduplicates.</p>
+          </li>
+          <li>
+            <span class="step">03</span>
+            <h3>Inspect</h3>
+            <p>Transcripts land in PostgreSQL. A worker prices tokens, offloads payloads to S3 and applies retention.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap section" id="deploy">
+        <div class="section-head">
+          <h2>Deploy it your way</h2>
+          <p>No hosted service, no telemetry. Your traces stay on your infrastructure.</p>
+        </div>
+        <div class="cards">
+          {deploy.map((d) => (
+            <a class="card" href={d.href}>
+              <h3>{d.title} <span aria-hidden="true">→</span></h3>
+              <p>{d.body}</p>
+              <code>{d.cmd}</code>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section class="wrap cta">
+        <div>
+          <h2>Try it on your own machine first.</h2>
+          <p>See what Spanley finds before anything is uploaded.</p>
+        </div>
+        <div class="cta-code">
+          <code><span class="p">$</span> spanley sources</code>
+          <code><span class="p">$</span> spanley sync --dry-run</code>
+        </div>
+      </section>
     </main>
+
+    <footer class="wrap footer">
+      <span class="brand small"><img src={mark.src} width="18" height="18" alt="" /> Spanley</span>
+      <nav>
+        <a href={docs()}>Docs</a>
+        <a href={docs('security/')}>Security</a>
+        <a href={docs('releases/')}>Releases</a>
+        <a href={github}>GitHub</a>
+      </nav>
+      <span class="muted">Apache 2.0</span>
+    </footer>
+
+    <script>
+      const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const shots = document.querySelector<HTMLElement>('.shots')!;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const DURATION = 6000;
+      let current = 0;
+
+      const select = (index: number) => {
+        current = index;
+        tabs.forEach((t, i) => {
+          const on = i === index;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          t.style.setProperty('--p', '0');
+          const panel = document.getElementById(t.getAttribute('aria-controls')!)!;
+          panel.classList.toggle('active', on);
+          panel.inert = !on;
+          if (on) panel.removeAttribute('aria-hidden');
+          else panel.setAttribute('aria-hidden', 'true');
+        });
+      };
+
+      // Auto-advance until the visitor picks a tab; pause while hovered or off-screen.
+      let autoplay = !reduced;
+      let paused = false;
+      let visible = false;
+      let elapsed = 0;
+      let last = performance.now();
+      const tick = (now: number) => {
+        const dt = now - last;
+        last = now;
+        if (autoplay && visible && !paused && !document.hidden) {
+          elapsed += dt;
+          if (elapsed >= DURATION) {
+            elapsed = 0;
+            select((current + 1) % tabs.length);
+          }
+          tabs[current].style.setProperty('--p', String(elapsed / DURATION));
+        }
+        if (autoplay) requestAnimationFrame(tick);
+      };
+      const stop = () => {
+        autoplay = false;
+        tabs.forEach((t) => t.style.setProperty('--p', '0'));
+      };
+      if (autoplay) {
+        new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.4 }).observe(shots);
+        shots.addEventListener('pointerenter', () => (paused = true));
+        shots.addEventListener('pointerleave', () => (paused = false));
+        requestAnimationFrame(tick);
+      }
+
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => {
+          stop();
+          select(i);
+        });
+        tab.addEventListener('keydown', (e) => {
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!d) return;
+          stop();
+          const next = (i + d + tabs.length) % tabs.length;
+          select(next);
+          tabs[next].focus();
+        });
+      });
+    </script>
+
+    <style is:global>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0a0a;
+        --card: #111111;
+        --border: #232323;
+        --border-strong: #2e2e2e;
+        --fg: #fafafa;
+        --muted: #a1a1a1;
+        --subtle: #737373;
+        --accent: #67ecd0;
+        --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, 'JetBrains Mono', Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; text-decoration: none; }
+      h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
+      p { margin: 0; }
+      code { font-family: var(--mono); font-size: 0.86em; }
+      :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 4px; }
+
+      .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+      .muted { color: var(--subtle); }
+
+      /* nav */
+      .nav { position: sticky; top: 0; z-index: 10; background: rgb(10 10 10 / 0.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+      .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.03em; font-size: 16px; }
+      .brand.small { font-size: 14px; gap: 8px; }
+      .nav nav { display: flex; align-items: center; gap: 4px; }
+      .nav nav a { color: var(--muted); font-size: 14px; padding: 6px 10px; border-radius: 6px; transition: color .15s, background .15s; }
+      .nav nav a:hover { color: var(--fg); background: #161616; }
+      .gh { display: inline-flex; align-items: center; gap: 6px; }
+
+      /* hero */
+      .hero { padding-top: 96px; padding-bottom: 56px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+      .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; margin-bottom: 28px; }
+      .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+      .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.05; letter-spacing: -0.04em; max-width: 20ch; }
+      .lede { margin-top: 20px; max-width: 760px; color: var(--muted); font-size: 17px; line-height: 1.85; }
+      .agent { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; margin: 0; padding: 0 9px 0 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--card); color: var(--fg); font-size: 14px; font-weight: 500; line-height: 22px; white-space: nowrap; }
+      .agent img { width: 16px; height: 16px; flex: none; }
+      .actions { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; justify-content: center; }
+      .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 8px; font-size: 14px; font-weight: 500; border: 1px solid var(--border-strong); background: var(--bg); transition: background .15s, border-color .15s; }
+      .btn:hover { background: #161616; border-color: #3a3a3a; }
+      .btn.primary { background: var(--fg); color: #0a0a0a; border-color: var(--fg); }
+      .btn.primary:hover { background: #e5e5e5; }
+
+      .p { color: var(--subtle); user-select: none; }
+
+      /* screenshots */
+      .shots { padding-bottom: 32px; }
+      .tabs { display: flex; justify-content: center; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+      .tabs button { position: relative; overflow: hidden; font: 500 13px var(--sans); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: color .15s, background .15s; }
+      .tabs button:hover { color: var(--fg); }
+      .tabs button[aria-selected='true'] { color: var(--fg); background: #161616; border-color: var(--border-strong); }
+      .tabs button[aria-selected='true']::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 1px; background: var(--muted); transform-origin: left; transform: scaleX(var(--p)); }
+      .frame { display: grid; border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px; background: var(--card); overflow: hidden; }
+      .panel { grid-area: 1 / 1; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+      .panel.active { opacity: 1; pointer-events: auto; }
+      .frame img { display: block; width: 100%; height: auto; border-radius: 7px; aspect-ratio: 3040 / 1840; }
+
+
+
+      /* sections */
+      .section { padding-top: 96px; }
+      .section-head { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: end; margin-bottom: 32px; }
+      .section-head h2 { font-size: 30px; }
+      .section-head p { color: var(--muted); max-width: 440px; justify-self: end; }
+      h3 { font-size: 15px; letter-spacing: -0.01em; }
+
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; gap: 1px; background: var(--border); }
+      .cell { background: var(--bg); padding: 28px; }
+      .cell p { margin-top: 8px; color: var(--muted); font-size: 14px; }
+
+      .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: none; }
+      .flow li { position: relative; border-top: 1px solid var(--border-strong); padding-top: 20px; }
+      .flow li::before { content: ''; position: absolute; top: -4px; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); }
+      .step { font-family: var(--mono); font-size: 12px; color: var(--subtle); }
+      .flow h3 { margin-top: 6px; font-size: 17px; }
+      .flow p { margin-top: 8px; color: var(--muted); font-size: 14px; max-width: 32ch; }
+      .flow code { color: var(--fg); }
+
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .card { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; padding: 24px; background: var(--card); transition: border-color .15s; }
+      .card:hover { border-color: #3a3a3a; }
+      .card h3 span { color: var(--subtle); display: inline-block; transition: transform .15s, color .15s; }
+      .card:hover h3 span { transform: translateX(3px); color: var(--fg); }
+      .card p { margin-top: 8px; color: var(--muted); font-size: 14px; flex: 1; }
+      .card code { margin-top: 20px; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
+
+      .cta { margin-top: 96px; display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding-top: 48px; padding-bottom: 48px; }
+      .cta h2 { font-size: 24px; }
+      .cta p { margin-top: 6px; color: var(--muted); }
+      .cta-code { display: flex; flex-direction: column; gap: 4px; font-size: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 14px 18px; min-width: min(280px, 100%); }
+      .cta-code code { color: #e5e5e5; }
+
+      .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 32px; padding-bottom: 48px; font-size: 13px; }
+      .footer nav { display: flex; gap: 20px; }
+      .footer nav a { color: var(--muted); }
+      .footer nav a:hover { color: var(--fg); }
+
+      @media (max-width: 860px) {
+        .hero { padding-top: 64px; }
+        .section { padding-top: 72px; }
+        .section-head { grid-template-columns: 1fr; gap: 8px; }
+        .section-head p { justify-self: start; }
+        .grid, .flow, .cards { grid-template-columns: minmax(0, 1fr); }
+        .flow { gap: 32px; }
+      }
+      @media (max-width: 520px) {
+        .nav nav a:not(.gh) { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
   </body>
 </html>

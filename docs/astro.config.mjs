@@ -11,6 +11,10 @@ export default defineConfig({
     title: 'Spanley',
     logo: { src: './src/mark.svg' },
     favicon: '/favicon.svg',
+    head: [
+      {tag: 'link', attrs: {rel: 'icon', href: '/favicon.ico', sizes: '32x32'}},
+      {tag: 'link', attrs: {rel: 'apple-touch-icon', href: '/apple-touch-icon.png'}},
+    ],
     description: 'Self-hosted trace collection and workspace visibility for coding agents.',
     social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/karakanb/spanley' }],
     editLink: { baseUrl: 'https://github.com/karakanb/spanley/edit/main/docs/' },
