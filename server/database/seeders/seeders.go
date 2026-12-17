@@ -112,7 +112,7 @@ func database(ctx context.Context) error {
 		TokenPrefix:     enrPrefix,
 		TokenHash:       enrHash,
 		Scopes:          db.NewJSON(models.AllDeviceScopes()),
-		UsesCount:       4,
+		UsesCount:       24,
 		ExpiresAt:       &exp,
 	}
 	_ = model.Create(ctx, &enrTok)
@@ -362,6 +362,22 @@ func database(ctx context.Context) error {
 		}
 	}
 
+	fleetDevices, fleetProjects, err := seedFleet(ctx, org, []*models.Team{&platformTeam, &productTeam, &aiTeam}, pwHash, enrTok.ID, now)
+	if err != nil {
+		return err
+	}
+	historyProjects := append([][]string{
+		{"billing-api", "auth-service"},
+		{"infra-terraform", "realtime-hub"},
+		{"customer-portal", "realtime-hub"},
+		{"agent-evals", "data-pipeline"},
+		{"billing-api", "auth-service"},
+	}, fleetProjects...)
+	generated, err := seedHistory(ctx, store, org, append(devices, fleetDevices...), historyProjects, now)
+	if err != nil {
+		return err
+	}
+
 	// Add a completed sample device command for auditability.
 	exitZero := 0
 	cmdOut := "Spanley Daemon v0.1.0\nHost: alex-mbp.local (darwin/arm64)\nDiscovered sources: claude_code=18, claude_cowork=3, antigravity=12, codex=9, opencode=1\nQueue backlog: 0 bytes"
@@ -381,8 +397,8 @@ func database(ctx context.Context) error {
 	})
 
 	spanley.RecordAudit(ctx, org.ID, &admin.ID, nil, "organization.seeded", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
-		"sessions": len(sessionsToSeed),
-		"devices":  len(devices),
+		"sessions": len(sessionsToSeed) + generated,
+		"devices":  len(devices) + len(fleetDevices),
 	}, "127.0.0.1")
 
 	return nil
