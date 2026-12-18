@@ -373,6 +373,26 @@ const deploy = [
         .grid, .flow, .cards { grid-template-columns: minmax(0, 1fr); }
         .flow { gap: 32px; }
       }
+      @media (max-width: 860px) {
+        .cell, .card { padding: 20px; }
+        .flow p { max-width: none; }
+      }
+      @media (max-width: 640px) {
+        .hero { text-align: left; align-items: flex-start; padding-top: 48px; padding-bottom: 40px; }
+        .hero h1 { font-size: 38px; }
+        .lede { font-size: 16px; line-height: 1.9; }
+        .actions { justify-content: flex-start; }
+        .tabs { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tabs button { flex: none; padding: 6px 10px; }
+        .tabs button[aria-selected='true']::after { left: 10px; right: 10px; }
+        .frame { padding: 4px; border-radius: 10px; }
+        .frame img { border-radius: 6px; }
+        .card code { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .cta { margin-top: 72px; padding-top: 40px; padding-bottom: 40px; gap: 24px; }
+        .cta-code { width: 100%; }
+        .footer { flex-direction: column; align-items: flex-start; gap: 12px; }
+      }
       @media (max-width: 520px) {
         .nav nav a:not(.gh) { display: none; }
       }

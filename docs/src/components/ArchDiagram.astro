@@ -36,6 +36,25 @@ const outbound = stores.map((st, i) => {
   return `M${sx} ${y0} C ${sx + 76} ${y0}, ${right.x - 76} ${y1}, ${right.x} ${y1}`;
 });
 
+// Narrow (phone) layout: laptops on top, server in the middle, stores below.
+const N = { w: 320, col: 96, devY: 22, devH: 72, srv: { x: 40, y: 160, w: 240, h: 56 }, storeY: 282, storeH: 56 };
+const nCols = [0, 1, 2].map((i) => i * (N.col + 16));
+const nCenter = (i: number) => nCols[i] + N.col / 2;
+const nMid = (i: number) => N.w / 2 + (i - 1) * 36;
+const nDevices = devices.map((d) => ({ ...d, host: d.host.replace('.local', '') }));
+const nStores = [
+  { title: 'PostgreSQL', sub: 'metadata', dashed: false },
+  { title: 'S3 / R2', sub: 'optional', dashed: true },
+  { title: 'Dashboard', sub: 'web UI', dashed: false },
+];
+const nIn = [0, 1, 2].map((i) => {
+  const y0 = N.devY + N.devH, y1 = N.srv.y, ym = (y0 + y1) / 2;
+  return `M${nCenter(i)} ${y0} C ${nCenter(i)} ${ym}, ${nMid(i)} ${ym}, ${nMid(i)} ${y1}`;
+});
+const nOut = [0, 1, 2].map((i) => {
+  const y0 = N.srv.y + N.srv.h, y1 = N.storeY, ym = (y0 + y1) / 2;
+  return `M${nMid(i)} ${y0} C ${nMid(i)} ${ym}, ${nCenter(i)} ${ym}, ${nCenter(i)} ${y1}`;
+});
 ---
 <figure class="arch" aria-label="Spanley daemons on developer laptops send batched traces over HTTPS to the Spanley server, which stores them in PostgreSQL and optional object storage and serves the web dashboard.">
   <div class="arch-scroll">
@@ -48,7 +67,8 @@ const outbound = stores.map((st, i) => {
       <g class="packets">
         {inbound.map((_, i) =>
           [0, 1].map((n) => (
-            <circle r="3" class="pkt in">
+            <circle r="3" class="pkt in" opacity="0">
+              <set attributeName="opacity" to="1" begin={`${i * 0.7 + n * 1.3}s`} />
               <animateMotion dur="2.6s" repeatCount="indefinite" begin={`${i * 0.7 + n * 1.3}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
                 <mpath href={`#in-${i}`} />
               </animateMotion>
@@ -56,7 +76,8 @@ const outbound = stores.map((st, i) => {
           ))
         )}
         {outbound.map((_, i) => (
-          <circle r="3" class:list={['pkt', i === 2 ? 'read' : 'out']}>
+          <circle r="3" class:list={['pkt', i === 2 ? 'read' : 'out']} opacity="0">
+            <set attributeName="opacity" to="1" begin={`${1.6 + i * 0.6}s`} />
             <animateMotion dur="2.2s" repeatCount="indefinite" begin={`${1.6 + i * 0.6}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
               <mpath href={`#out-${i}`} />
             </animateMotion>
@@ -109,12 +130,79 @@ const outbound = stores.map((st, i) => {
       ))}
     </svg>
   </div>
+
+  <svg class="narrow" viewBox={`0 0 ${N.w} ${N.storeY + N.storeH + 2}`} role="img" aria-hidden="true">
+    {nIn.map((d, i) => <path id={`n-in-${i}`} class="edge flow" d={d} />)}
+    {nOut.map((d, i) => <path id={`n-out-${i}`} class:list={['edge', 'flow', { dashed: nStores[i].dashed }]} d={d} />)}
+
+    <g class="packets">
+      {nIn.map((_, i) =>
+        [0, 1].map((n) => (
+          <circle r="3" class="pkt in" opacity="0">
+            <set attributeName="opacity" to="1" begin={`${i * 0.7 + n * 1.3}s`} />
+            <animateMotion dur="2s" repeatCount="indefinite" begin={`${i * 0.7 + n * 1.3}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
+              <mpath href={`#n-in-${i}`} />
+            </animateMotion>
+          </circle>
+        ))
+      )}
+      {nOut.map((_, i) => (
+        <circle r="3" class:list={['pkt', i === 2 ? 'read' : 'out']} opacity="0">
+          <set attributeName="opacity" to="1" begin={`${1.6 + i * 0.6}s`} />
+          <animateMotion dur="1.8s" repeatCount="indefinite" begin={`${1.6 + i * 0.6}s`} calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1">
+            <mpath href={`#n-out-${i}`} />
+          </animateMotion>
+        </circle>
+      ))}
+    </g>
+
+    <text x="0" y="10" class="xs subtle label">Developer laptops</text>
+    {nDevices.map((d, i) => (
+      <g transform={`translate(${nCols[i]} ${N.devY})`}>
+        <rect width={N.col} height={N.devH} rx="10" class="box" />
+        <text x="12" y="22" class="mono n-host fg">{d.host}</text>
+        {d.logos.map((logo, j) => (
+          <image href={logo.src} x={12 + j * 20} y="31" width="14" height="14" />
+        ))}
+        <circle cx="16" cy="58" r="2.5" class="live" />
+        <circle cx="16" cy="58" r="2.5" class="live ring" />
+        <text x="28" y="61.5" class="mono n-xs muted">daemon</text>
+      </g>
+    ))}
+
+    <g transform={`translate(${N.w / 2} ${(N.devY + N.devH + N.srv.y) / 2})`}>
+      <rect x="-28" y="-10" width="56" height="20" rx="10" class="pill" />
+      <text class="mono n-xs muted" text-anchor="middle" y="3.5">HTTPS</text>
+    </g>
+
+    <g transform={`translate(${N.srv.x} ${N.srv.y})`}>
+      <rect width={N.srv.w} height={N.srv.h} rx="12" class="box strong" />
+      <foreignObject width={N.srv.w} height={N.srv.h}>
+        <div class="server-title">
+          <img src={mark.src} width="22" height="22" alt="" />
+          <span>Spanley server</span>
+        </div>
+      </foreignObject>
+    </g>
+
+    {nStores.map((st, i) => (
+      <g transform={`translate(${nCols[i]} ${N.storeY})`}>
+        <rect width={N.col} height={N.storeH} rx="10" class:list={['box', { dashed: st.dashed }]} />
+        <text x={N.col / 2} y="25" class="n-sm fg strong-text" text-anchor="middle">{st.title}</text>
+        <text x={N.col / 2} y="42" class="n-xs subtle" text-anchor="middle">{st.sub}</text>
+      </g>
+    ))}
+  </svg>
 </figure>
 
 <style>
   .arch { margin: 0 0 56px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 32px; }
   .arch-scroll { overflow-x: auto; }
   svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--sans); }
+  svg.narrow { display: none; min-width: 0; max-width: 400px; margin: 0 auto; }
+  .n-host { font-size: 11.5px; }
+  .n-sm { font-size: 12.5px; }
+  .n-xs { font-size: 10.5px; }
   .mono { font-family: var(--mono); }
   .xs { font-size: 12px; }
   .sm { font-size: 14px; }
@@ -145,7 +233,9 @@ const outbound = stores.map((st, i) => {
   @keyframes ping { 0% { transform: scale(1); opacity: .8; } 80%, 100% { transform: scale(3); opacity: 0; } }
 
   @media (max-width: 860px) {
-    .arch { padding: 16px; margin-bottom: 40px; }
+    .arch { padding: 20px; margin-bottom: 40px; }
+    .arch-scroll { display: none; }
+    svg.narrow { display: block; }
   }
   @media (prefers-reduced-motion: reduce) {
     .packets, .ring { display: none; }
