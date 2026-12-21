@@ -2,7 +2,7 @@ Documentation is published at `https://spanley.dev/docs/`.
 
 ## Release Assets
 
-- Client binaries for supported platforms, the Helm chart `.tgz` archive, and `SHA256SUMS`
+- Client binaries for macOS (`arm64`, `amd64`), Linux (`amd64`, `arm64`), and Windows (`amd64`), an unsigned universal macOS `.pkg` installer for MDM, the Helm chart `.tgz` archive, and `SHA256SUMS`
 - Individual Cosign 3 keyless `.sigstore.json` signature bundles for every release asset
 - Multi-architecture container image `ghcr.io/karakanb/spanley:@TAG@` (`linux/amd64` and `linux/arm64`) signed by digest
 

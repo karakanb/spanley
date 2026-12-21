@@ -44,14 +44,18 @@ printf '%s\n' "$SPANLEY_ENROLL_TOKEN" | spanley enroll --server https://spanley.
 
 You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata — it doesn't link the device to a user account.
 
-### Jamf Pro (macOS fleet rollout)
+### macOS MDM rollout (Jamf Pro, Mosyle, Kandji, Fleet, Intune)
 
-Deploy the verified `spanley` binary as a root-owned MDM payload at `/usr/local/bin/spanley` (executable, owned by root, not a symlink). Then run `deploy/mdm/jamf-enroll.sh` from Jamf Pro with:
+Because MDM tools run as `root` and don't set `com.apple.quarantine`, Spanley deploys cleanly without Apple notarization. Pick whichever flow fits your MDM:
 
-- **Parameter 4**: Your HTTPS server URL
-- **Parameter 5**: The organization enrollment token
+1. **All-in-one install & enroll script (recommended — works in Jamf Pro, Mosyle, Kandji, Fleet, and Intune)**
+   Run `deploy/mdm/macos-install-and-enroll.sh` as root. It detects `arm64`/`amd64`, downloads the matching release binary and `SHA256SUMS` from GitHub Releases over HTTPS, verifies the SHA-256 checksum, installs `/usr/local/bin/spanley` (`root:wheel`, `0755`), enrolls the active console user via `--token-stdin`, and installs the user LaunchAgent.
+   - **Jamf Pro parameters**: `$4` = HTTPS server URL, `$5` = enrollment token, `$6` = release version (e.g. `0.1.0`), `$7` = optional GitHub `owner/repo` (defaults to `karakanb/spanley`).
+   - **Mosyle / Kandji / Fleet / Intune**: Set `SPANLEY_SERVER`, `SPANLEY_ENROLL_TOKEN`, and `SPANLEY_VERSION` (plus optional `SPANLEY_REPO`) in the script or MDM environment.
 
-The script finds the active console user, enrolls under that user via `--token-stdin` if `~/.config/spanley/config.json` doesn't already exist, clears the token variable, and installs the user LaunchAgent.
+2. **Unsigned universal `.pkg` + Managed Preferences (Jamf Pro / Kandji / Fleet)**
+   Download `spanley-X.Y.Z-macos-universal.pkg` from GitHub Releases (covers both Apple Silicon and Intel Macs) and push a configuration profile based on `deploy/mdm/dev.spanley.agent.mobileconfig` with `ServerURL` and `EnrollToken`. The `.pkg`'s `postinstall` script reads `/Library/Managed Preferences/dev.spanley.agent.plist`, enrolls the active console user, and installs the LaunchAgent automatically.
+   - If you prefer enrolling in a separate policy step after deploying `/usr/local/bin/spanley`, `deploy/mdm/jamf-enroll.sh` is also available (`$4` = server URL, `$5` = enrollment token).
 
 ## Running the background daemon
 

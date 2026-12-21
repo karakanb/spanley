@@ -3,7 +3,7 @@ title: Releases and Verification
 description: Install and verify Cosign-signed client binaries, Helm charts, and container images.
 ---
 
-Release builds publish signed client binaries, the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest tag — `0.1.0` below is an example.
+Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64`, `windows-amd64.exe`), an unsigned universal macOS `.pkg` (`spanley-X.Y.Z-macos-universal.pkg`), the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest tag — `0.1.0` below is an example.
 
 ## Installing a verified client binary
 

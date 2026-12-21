@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Example macOS MDM Configuration Profile for zero-touch Spanley enrollment.
+  Replace REPLACE_WITH_HTTPS_SERVER_URL and REPLACE_WITH_ENROLLMENT_TOKEN, then deploy
+  with Jamf Pro, Mosyle, Kandji, Fleet, or Intune alongside spanley-X.Y.Z-macos-universal.pkg.
+  The .pkg postinstall script reads /Library/Managed Preferences/dev.spanley.agent.plist.
+-->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadDisplayName</key>
+      <string>Spanley Agent Configuration</string>
+      <key>PayloadIdentifier</key>
+      <string>dev.spanley.agent.config</string>
+      <key>PayloadType</key>
+      <string>dev.spanley.agent</string>
+      <key>PayloadUUID</key>
+      <string>6A4D8F30-2E21-4C5A-9B3C-1F8B9C2A7E01</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>ServerURL</key>
+      <string>https://REPLACE_WITH_HTTPS_SERVER_URL</string>
+      <key>EnrollToken</key>
+      <string>REPLACE_WITH_ENROLLMENT_TOKEN</string>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>Configures zero-touch enrollment for the Spanley CLI daemon.</string>
+  <key>PayloadDisplayName</key>
+  <string>Spanley Agent</string>
+  <key>PayloadIdentifier</key>
+  <string>dev.spanley.agent.profile</string>
+  <key>PayloadOrganization</key>
+  <string>Your Organization</string>
+  <key>PayloadScope</key>
+  <string>System</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>6A4D8F30-2E21-4C5A-9B3C-1F8B9C2A7E02</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

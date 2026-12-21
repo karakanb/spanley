@@ -50,7 +50,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write
     env:
       VERSION: ${{ needs.preflight.outputs.version }}
     steps:
@@ -60,10 +59,55 @@ jobs:
         with: { go-version: '1.27', cache-dependency-path: client/go.sum }
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with: { version: v3.18.4 }
+      - run: scripts/package.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raw-assets
+          path: dist/${{ env.VERSION }}
+          if-no-files-found: error
+          retention-days: 7
+  macos-pkg:
+    needs: [preflight, package]
+    if: ( !cancelled() ) && needs.package.result == 'success'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: raw-assets, path: dist/${{ env.VERSION }} }
+      - run: scripts/package-macos-pkg.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-pkg
+          path: dist/${{ env.VERSION }}/spanley-${{ env.VERSION }}-macos-universal.pkg
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    needs: [preflight, package, macos-pkg]
+    if: ( !cancelled() ) && needs.package.result == 'success' && needs.macos-pkg.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: raw-assets, path: dist/${{ env.VERSION }} }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: macos-pkg, path: dist/${{ env.VERSION }} }
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with: { cosign-release: 'v3.1.6' }
       - run: |
-          scripts/package.sh "$VERSION"
+          (cd "dist/$VERSION" && shasum -a 256 spanley-* LICENSE NOTICE > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
           scripts/sign.sh "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,8 +168,8 @@ jobs:
               --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$DIGEST"
           fi
   publish:
-    needs: [preflight, package, image]
-    if: ( !cancelled() ) && needs.package.result == 'success' && needs.image.result == 'success'
+    needs: [preflight, sign, image]
+    if: ( !cancelled() ) && needs.sign.result == 'success' && needs.image.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -144,7 +188,7 @@ jobs:
         run: |
           cd assets
           sha256sum -c SHA256SUMS
-          test "$(find . -name '*.sigstore.json' | wc -l)" -eq 7
+          test "$(find . -name '*.sigstore.json' | wc -l)" -eq 8
           notes="$IMAGE@$DIGEST"
           flags=()
           if [[ "$PRIVATE" == true ]]; then

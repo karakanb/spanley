@@ -11,6 +11,7 @@ help:
 	@echo "  make migrate        - Run PostgreSQL migrations"
 	@echo "  make seed           - Seed demo organization, devices, and multi-agent traces"
 	@echo "  make release-client - Package client binaries and the Helm chart for VERSION"
+	@echo "  make release-pkg    - Build unsigned universal macOS .pkg for VERSION (macOS only)"
 
 dev:
 	cd server && npm run dev
@@ -36,6 +37,9 @@ test:
 
 release-client:
 	./scripts/package.sh $(VERSION)
+
+release-pkg:
+	./scripts/package-macos-pkg.sh $(VERSION)
 
 docs-build:
 	cd docs && npm ci && npm run build
