@@ -55,10 +55,19 @@ bin="$bin_dir/spanley"
 legacy="/usr/local/bin/spanley"
 agent="$home/Library/LaunchAgents/dev.spanley.daemon.plist"
 
+# True if the user's binary can update itself: v0.0.4 added that. It runs as the user, since they can
+# change the file.
+self_updating() {
+  local v
+  v="$(as_user "$bin" version 2>/dev/null | awk '$1 == "spanley" { sub(/^v/, "", $2); print $2; exit }')"
+  [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || return 1
+  (( 10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} >= 4 ))
+}
+
 # Once set up, the daemon keeps itself current, so scheduled runs only repair a broken install. Pass a
 # version to force a reinstall.
 if [[ -z "$pinned" && -x "$bin" && ! -e "$legacy" && -e "$home/.config/spanley/config.json" ]] &&
-  grep -qF "<string>$bin</string>" "$agent" 2>/dev/null &&
+  grep -qF "<string>$bin</string>" "$agent" 2>/dev/null && self_updating &&
   launchctl print "gui/$uid_num/dev.spanley.daemon" >/dev/null 2>&1; then
   echo "spanley: already installed at $bin and running; it updates itself"
   exit 0
