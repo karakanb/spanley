@@ -49,9 +49,11 @@ You can pass `--name` and `--email` to tag the device. Note that `git_email` (fr
 Because MDM tools run as `root` and don't set `com.apple.quarantine`, Spanley deploys cleanly without Apple notarization. Pick whichever flow fits your MDM:
 
 1. **All-in-one install & enroll script (recommended — works in Jamf Pro, Mosyle, Kandji, Fleet, and Intune)**
-   Run `deploy/mdm/macos-install-and-enroll.sh` as root. It detects `arm64`/`amd64`, downloads the matching release binary and `SHA256SUMS` from GitHub Releases over HTTPS, verifies the SHA-256 checksum, installs `/usr/local/bin/spanley` (`root:wheel`, `0755`), enrolls the active console user via `--token-stdin`, and installs the user LaunchAgent.
-   - **Jamf Pro parameters**: `$4` = HTTPS server URL, `$5` = enrollment token, `$6` = release version (e.g. `0.1.0`), `$7` = optional GitHub `owner/repo` (defaults to `karakanb/spanley`).
-   - **Mosyle / Kandji / Fleet / Intune**: Set `SPANLEY_SERVER`, `SPANLEY_ENROLL_TOKEN`, and `SPANLEY_VERSION` (plus optional `SPANLEY_REPO`) in the script or MDM environment.
+   Run `deploy/mdm/macos-install-and-enroll.sh` as root. It detects `arm64`/`amd64`, downloads the matching release binary and `SHA256SUMS` from GitHub Releases over HTTPS, verifies the SHA-256 checksum, and installs it for the logged-in user at `~/.local/bin/spanley`, owned by that user, so the daemon can [update itself](#automatic-updates). It then enrolls the user via `--token-stdin` if they aren't enrolled yet and installs the user LaunchAgent.
+   - It's safe to run again: use it to upgrade or repair existing installs. Already-enrolled devices don't need the server URL or token. It also removes the root-owned `/usr/local/bin/spanley` left by older versions of the script.
+   - **Jamf Pro parameters**: `$4` = HTTPS server URL, `$5` = enrollment token, `$6` = optional release version (defaults to the latest release), `$7` = optional GitHub `owner/repo` (defaults to `karakanb/spanley`), `$8` = `false` to turn off automatic updates.
+   - **Mosyle / Kandji / Fleet / Intune**: set `SPANLEY_SERVER` and `SPANLEY_ENROLL_TOKEN` (plus optional `SPANLEY_VERSION`, `SPANLEY_REPO` and `SPANLEY_AUTO_UPDATE=false`) at the top of the script or in the MDM environment.
+   - If nobody is logged in, the script exits without changes. Schedule it to run at login so new users get set up.
 
 2. **Unsigned universal `.pkg` + Managed Preferences (Jamf Pro / Kandji / Fleet)**
    Download `spanley-X.Y.Z-macos-universal.pkg` from GitHub Releases (covers both Apple Silicon and Intel Macs) and push a configuration profile based on `deploy/mdm/dev.spanley.agent.mobileconfig` with `ServerURL` and `EnrollToken`. The `.pkg`'s `postinstall` script reads `/Library/Managed Preferences/dev.spanley.agent.plist`, enrolls the active console user, and installs the LaunchAgent automatically.
@@ -96,7 +98,7 @@ The flag is written into the LaunchAgent or systemd unit, so it survives restart
 
 You can also update by hand. `spanley update --check` reports whether a newer release exists, and `spanley update` installs it and restarts the background service.
 
-Automatic updates need a binary the daemon's user can replace, such as one installed by `install.sh` into `~/.local/bin`. Binaries installed by MDM (`/usr/local/bin/spanley`, owned by `root`) are left alone: the daemon logs that updates are disabled, and you roll out new versions through your MDM instead. Builds from source report version `dev` and never update themselves. Self-update isn't available on Windows.
+Automatic updates need a binary the daemon's user can replace, such as one installed by `install.sh` or the MDM script into `~/.local/bin`. A root-owned binary, such as `/usr/local/bin/spanley` from the `.pkg`, is left alone: the daemon logs that updates are disabled, and you roll out new versions through your MDM instead. Builds from source report version `dev` and never update themselves. Self-update isn't available on Windows.
 
 The daemon needs outbound HTTPS to `github.com`, `release-assets.githubusercontent.com` and Sigstore's `tuf-repo-cdn.sigstore.dev`. It caches Sigstore's trusted root in `~/.local/share/spanley/sigstore`.
 

@@ -1,17 +1,19 @@
 #!/bin/bash
-# All-in-one macOS MDM installer and enrollment script for Jamf Pro, Mosyle, Kandji, Fleet, and Intune.
-# Downloads the official Spanley binary for the host architecture, verifies its SHA-256 checksum against
-# the release SHA256SUMS manifest, installs /usr/local/bin/spanley (root:wheel 0755), enrolls the active
-# console user, and installs the user LaunchAgent.
+# All-in-one macOS MDM installer for Jamf Pro, Mosyle, Kandji, Fleet, and Intune. Safe to run again to
+# upgrade or repair an existing install.
 #
-# Jamf Pro parameters:
-#   $4 = HTTPS server URL (e.g. https://spanley.example.com)
-#   $5 = Organization enrollment token
-#   $6 = Spanley release version without leading "v" (e.g. 0.1.0)
-#   $7 = Optional GitHub repository (default: karakanb/spanley)
+# Runs as root. Downloads the Spanley release binary for the host architecture, checks it against the
+# release SHA256SUMS, and installs it for the logged-in console user at ~/.local/bin/spanley, owned by
+# that user, so the daemon can keep itself up to date with signed releases. It then enrolls the user if
+# they are not enrolled yet, (re)installs the user LaunchAgent, and removes the root-owned
+# /usr/local/bin/spanley left by older installs. Add ~/.local/bin to PATH to use the CLI in a terminal.
 #
-# Mosyle / Kandji / Fleet / Intune:
-#   Set SPANLEY_SERVER, SPANLEY_ENROLL_TOKEN, SPANLEY_VERSION (and optionally SPANLEY_REPO) above or in your MDM.
+# Settings (Jamf Pro parameter, or environment variable for other MDMs):
+#   $4 SPANLEY_SERVER        HTTPS server URL. Needed only to enroll a new device.
+#   $5 SPANLEY_ENROLL_TOKEN  Organization enrollment token. Needed only to enroll a new device.
+#   $6 SPANLEY_VERSION       Release version without "v" (e.g. 0.0.4). Default: the latest release.
+#   $7 SPANLEY_REPO          GitHub repository. Default: karakanb/spanley.
+#   $8 SPANLEY_AUTO_UPDATE   Set to "false" to keep this version instead of updating automatically.
 
 set -euo pipefail
 
@@ -19,57 +21,79 @@ server="${4:-${SPANLEY_SERVER:-}}"
 token="${5:-${SPANLEY_ENROLL_TOKEN:-}}"
 version="${6:-${SPANLEY_VERSION:-}}"
 repo="${7:-${SPANLEY_REPO:-karakanb/spanley}}"
+auto_update="${8:-${SPANLEY_AUTO_UPDATE:-true}}"
 version="${version#v}"
 
-[[ "$(id -u)" == 0 ]] || { echo "Must run as root." >&2; exit 2; }
-[[ "$server" == https://?* ]] || { echo "Server URL must start with https://" >&2; exit 2; }
-[[ -n "$token" ]] || { echo "Enrollment token is required." >&2; exit 2; }
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Release version (X.Y.Z) is required." >&2; exit 2; }
-[[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "Invalid GitHub repo: $repo" >&2; exit 2; }
+fail() { echo "spanley: $*" >&2; exit 2; }
+
+[[ "$(id -u)" == 0 ]] || fail "must run as root"
+[[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || fail "invalid GitHub repo: $repo"
+[[ -z "$server" || "$server" == https://?* ]] || fail "server URL must start with https://"
+
+user="$(stat -f %Su /dev/console)"
+if [[ -z "$user" || "$user" == root || "$user" == loginwindow || "$user" == _mbsetupuser ]]; then
+  echo "spanley: no user is logged in; run this again once someone is (e.g. at login)."
+  exit 0
+fi
+uid_num="$(id -u "$user")"
+home="$(dscl . -read "/Users/$user" NFSHomeDirectory | cut -d ' ' -f2-)"
+[[ "$home" == /* && -d "$home" ]] || fail "cannot find the home folder of $user"
+
+# Run a command as the console user in their login session, so launchctl and file ownership are theirs.
+as_user() { launchctl asuser "$uid_num" sudo -H -u "$user" -- "$@"; }
+
+if [[ -z "$version" ]]; then
+  latest="$(curl --proto '=https' --fail --silent --show-error --head --retry 3 \
+    "https://github.com/${repo}/releases/latest" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }')"
+  version="${latest##*/v}"
+fi
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "could not determine a release version (got '$version')"
 
 case "$(uname -m)" in
   arm64|aarch64) arch="arm64" ;;
   x86_64|amd64)  arch="amd64" ;;
-  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 2 ;;
+  *) fail "unsupported architecture: $(uname -m)" ;;
 esac
 
 asset="spanley-${version}-darwin-${arch}"
 base_url="https://github.com/${repo}/releases/download/v${version}"
-
-tmp=$(mktemp -d)
+tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 for name in "$asset" SHA256SUMS; do
   curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 \
     "${base_url}/${name}" -o "${tmp}/${name}"
 done
+(cd "$tmp" && grep "  ${asset}\$" SHA256SUMS | shasum -a 256 -c -)
+xattr -c "${tmp}/${asset}" 2>/dev/null || true
+# The user copies the verified file into their own folder, so nothing runs as root inside it.
+chmod 0755 "$tmp"
+chmod 0644 "${tmp}/${asset}"
 
-(
-  cd "$tmp"
-  grep "  ${asset}$" SHA256SUMS | shasum -a 256 -c -
-)
-
-bin="/usr/local/bin/spanley"
-mkdir -p /usr/local/bin
-stage=$(mktemp /usr/local/bin/.spanley.XXXXXXXX)
-trap 'rm -rf "$tmp"; rm -f "$stage"' EXIT
-install -o root -g wheel -m 0755 "${tmp}/${asset}" "$stage"
-xattr -dr com.apple.quarantine "$stage" 2>/dev/null || true
-mv -f "$stage" "$bin"
-
-user="$(stat -f %Su /dev/console)"
-[[ -n "$user" && "$user" != root && "$user" != loginwindow && "$user" != _mbsetupuser ]] || {
-  echo "Installed $bin (no active console user logged in yet; enrollment deferred)."
-  exit 0
-}
-
-uid_num="$(id -u "$user")"
-home="$(dscl . -read "/Users/$user" NFSHomeDirectory | cut -d ' ' -f2-)"
-[[ "$home" == /* ]] || exit 1
+bin_dir="$home/.local/bin"
+bin="$bin_dir/spanley"
+as_user mkdir -p "$bin_dir"
+as_user /bin/sh -c 'set -e; stage=$(mktemp "$1/.spanley.XXXXXXXX"); cp "$2" "$stage"; chmod 0755 "$stage"; mv -f "$stage" "$3"' \
+  sh "$bin_dir" "${tmp}/${asset}" "$bin"
+as_user "$bin" version
 
 if [[ ! -e "$home/.config/spanley/config.json" ]]; then
-  printf '%s\n' "$token" | launchctl asuser "$uid_num" sudo -H -u "$user" -- "$bin" enroll --server "$server" --token-stdin
+  [[ "$server" == https://?* && -n "$token" ]] || fail "$user is not enrolled; set the server URL and enrollment token"
+  printf '%s\n' "$token" | as_user "$bin" enroll --server "$server" --token-stdin
 fi
 unset token SPANLEY_ENROLL_TOKEN
 
-launchctl asuser "$uid_num" sudo -H -u "$user" -- "$bin" install-service
+if [[ "$auto_update" == false ]]; then
+  as_user "$bin" install-service --no-auto-update
+else
+  as_user "$bin" install-service
+fi
+
+# Older installs put a root-owned binary here; the LaunchAgent now runs the user's copy instead. No
+# symlink replaces it: a root-owned path must never lead to a file the user can change.
+legacy="/usr/local/bin/spanley"
+if [[ -f "$legacy" && ! -L "$legacy" && "$(stat -f %u "$legacy")" == 0 ]] && "$legacy" version 2>/dev/null | grep -q '^spanley v'; then
+  rm -f "$legacy"
+fi
+
+echo "spanley: installed v${version} for ${user} at ${bin} (automatic updates: ${auto_update})"
