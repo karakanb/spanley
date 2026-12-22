@@ -64,6 +64,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		// Analytics
 		route.Get("/analytics", analytics.Index).Name("analytics.index")
+		route.Get("/analytics/export", analytics.Export).Name("analytics.export")
 
 		// Devices, Fleet Rollout & OAuth Device Authorization
 		route.Get("/devices", devices.Index).Name("devices.index")
@@ -86,6 +87,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/team/groups", team.CreateTeam).Name("team.groups.store")
 		route.Delete("/team/groups/{team}", team.DeleteTeam).Name("team.groups.destroy")
 		route.Post("/team/groups/{team}/members", team.AddTeamMember).Name("team.groups.members.store")
+		route.Delete("/team/groups/{team}/members/{user}", team.RemoveTeamMember).Name("team.groups.members.destroy")
 
 		// Settings, Storage, Google Workspace & Multi-Tenant Org Switcher
 		route.Get("/settings", settings.Index).Name("settings.index")

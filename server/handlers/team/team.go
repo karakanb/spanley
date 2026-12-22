@@ -764,6 +764,41 @@ func AddTeamMember(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+// RemoveTeamMember takes someone out of a team. Sessions already recorded for the team stay with it.
+func RemoveTeamMember(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	org, actor, err := spanley.ActiveOrganization(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !actor.IsAdmin() && !user.IsSuperAdmin {
+		return web.Abort(http.StatusForbidden)
+	}
+	teamID, err := r.PathInt("team")
+	if err != nil {
+		return web.Fail(err)
+	}
+	userID, err := r.PathInt("user")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	// Google Workspace would add a synced member straight back.
+	removed, err := db.Exec(r, "delete from team_members where organization_id = ? and team_id = ? and user_id = ? and not directory_managed",
+		org.ID, teamID, userID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if n, err := removed.RowsAffected(); err != nil {
+		return web.Fail(err)
+	} else if n == 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	inertia.Flash(r, "status", "Member removed from team.")
+	return web.Back()
+}
+
 func nullIfEmpty(s string) *string {
 	s = strings.TrimSpace(s)
 	if s == "" {

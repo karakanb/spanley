@@ -249,16 +249,19 @@ func TestDashboardsCountFromTheDailyRollups(t *testing.T) {
 		},
 	})
 
-	client.ActingAs(&user).Get("/analytics?days=7").AssertOK().AssertInertia("Analytics/Index").
+	page := client.ActingAs(&user).Get("/analytics?days=7&by=model").AssertOK().AssertInertia("Analytics/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Count("timeline", 1).
-				First("timeline", func(day *webtest.JSON) { day.Equals("events", 2).Equals("output_tokens", 1_000_000).Etc() }).
-				Count("models", 1).
-				First("models", func(m *webtest.JSON) { m.Equals("model_name", "claude-opus-5-5").Equals("sessions", 1).Etc() }).
-				First("topTools", func(tool *webtest.JSON) { tool.Equals("tool_name", "Bash").Equals("calls", 1).Etc() }).
-				First("storageStats", func(s *webtest.JSON) { s.Equals("event_count", 2).Etc() }).
+			props.Equals("summary.current.events", 2).
+				Count("breakdown.rows", 1).
+				First("breakdown.rows", func(m *webtest.JSON) { m.Equals("key", "claude-opus-5-5").Equals("sessions", 1).Etc() }).
 				Etc()
 		})
+	page.LoadDeferredProps().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("tokenMix", 7).
+			Equals("tokenMix.6.output_tokens", 1_000_000).
+			First("storage", func(s *webtest.JSON) { s.Equals("event_count", 2).Etc() }).
+			Etc()
+	})
 	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertInertia("Dashboard")
 	client.ActingAs(&user).Get("/settings").AssertOK()
 }

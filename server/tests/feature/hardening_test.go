@@ -209,10 +209,9 @@ func TestAnalyticsWindowAndRetention(t *testing.T) {
 	s.Events = append(s.Events, spanley.IngestEventInput{EventKey: "new", OccurredAt: &now, OutputTokens: 40})
 	ingest(t, client, org, dev, s)
 	client.ActingAs(&user).Get("/analytics?days=7").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
-		for _, key := range []string{"agents", "topRepos", "contributors"} {
-			p.First(key, func(row *webtest.JSON) { row.Equals("tokens", 40).Equals("events", 1).Etc() })
-		}
-		p.Etc()
+		p.Equals("summary.current.tokens", 40).Equals("summary.current.events", 1).
+			First("breakdown.rows", func(row *webtest.JSON) { row.Equals("tokens", 40).Equals("events", 1).Etc() }).
+			Etc()
 	})
 	s.ExternalSessionID = "expired"
 	s.Events = s.Events[:1]

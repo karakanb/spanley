@@ -30,15 +30,18 @@ import {
     formatRelativeTime,
     getAgentMeta,
 } from '@/lib/utils';
-import type { Device, OrganizationMember, TraceSession } from '@/types';
+import type { Device, OrganizationMember, Team, TraceSession } from '@/types';
 
 interface Filters {
     search: string;
     agent: string;
     device_id: string;
     user_id: string;
+    team_id: string;
     project: string;
+    branch: string;
     model: string;
+    tool: string;
     storage: string;
     from: string;
     to: string;
@@ -53,10 +56,11 @@ interface SessionsIndexProps {
     devices: Device[];
     members: OrganizationMember[];
     projects: { project_name: string }[];
+    teams: Team[];
     models?: { model_name: string }[];
 }
 
-type ListKey = 'agent' | 'project' | 'user_id' | 'device_id' | 'model' | 'storage';
+type ListKey = 'agent' | 'project' | 'team_id' | 'user_id' | 'device_id' | 'branch' | 'model' | 'tool' | 'storage';
 type QueryPatch = Record<string, string | number | string[]>;
 
 interface Column {
@@ -276,6 +280,7 @@ export default function SessionsIndex({
     devices,
     members,
     projects,
+    teams,
     models = [],
 }: SessionsIndexProps) {
     const [search, setSearch] = React.useState(filters.search || '');
@@ -289,9 +294,12 @@ export default function SessionsIndex({
         search: filters.search || '',
         agent: toList(filters.agent),
         project: toList(filters.project),
+        team_id: toList(filters.team_id),
         user_id: toList(filters.user_id),
         device_id: toList(filters.device_id),
+        branch: toList(filters.branch),
         model: toList(filters.model),
+        tool: toList(filters.tool),
         storage: toList(filters.storage),
         from: filters.from || '',
         to: filters.to || '',
@@ -353,18 +361,31 @@ export default function SessionsIndex({
         {
             key: 'project',
             title: 'Project',
-            options: projects.map((p) => ({ value: p.project_name, label: p.project_name })),
+            options: [
+                ...projects.map((p) => ({ value: p.project_name, label: p.project_name })),
+                { value: 'none', label: 'No project' },
+            ],
+        },
+        {
+            key: 'team_id',
+            title: 'Team',
+            options: teams.length
+                ? [...teams.map((t) => ({ value: String(t.id), label: t.name })), { value: 'none', label: 'No team' }]
+                : current.team_id.map((v) => ({ value: v, label: v === 'none' ? 'No team' : 'Deleted team' })),
         },
         {
             key: 'user_id',
             title: 'Contributor',
-            options: members
-                .filter((m) => m.user)
-                .map((m) => ({
-                    value: String(m.user_id),
-                    label: m.user?.name ?? `User ${m.user_id}`,
-                    hint: m.user?.email,
-                })),
+            options: [
+                ...members
+                    .filter((m) => m.user)
+                    .map((m) => ({
+                        value: String(m.user_id),
+                        label: m.user?.name ?? `User ${m.user_id}`,
+                        hint: m.user?.email,
+                    })),
+                { value: 'none', label: 'Unlinked' },
+            ],
         },
         { key: 'model', title: 'Model', options: models.map((m) => ({ value: m.model_name, label: m.model_name })) },
         {
@@ -380,6 +401,17 @@ export default function SessionsIndex({
                 { value: 's3', label: 'S3' },
             ],
         },
+        // Set by links from analytics; search covers branches, and tools are too many to list.
+        {
+            key: 'branch',
+            title: 'Branch',
+            options: current.branch.map((v) => ({ value: v, label: v === 'none' ? 'No branch' : v })),
+        },
+        {
+            key: 'tool',
+            title: 'Tool',
+            options: current.tool.map((v) => ({ value: v, label: v === 'none' ? 'No tool' : v })),
+        },
     ];
 
     const activeFilterCount =
@@ -393,9 +425,12 @@ export default function SessionsIndex({
             search: '',
             agent: [],
             project: [],
+            team_id: [],
             user_id: [],
             device_id: [],
+            branch: [],
             model: [],
+            tool: [],
             storage: [],
             from: '',
             to: '',
