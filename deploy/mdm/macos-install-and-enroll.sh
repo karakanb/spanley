@@ -104,6 +104,7 @@ chmod 0644 "${tmp}/${asset}"
 
 as_user mkdir -p "$bin_dir"
 # Also clears stage files that earlier failed runs left behind.
+# shellcheck disable=SC2016 # The inner shell expands these.
 as_user /bin/sh -c 'set -e; find "$1" -maxdepth 1 -type f -name ".spanley.*" -delete
   stage=$(mktemp "$1/.spanley.XXXXXXXX"); trap "rm -f \"$stage\"" EXIT
   cp "$2" "$stage"; chmod 0755 "$stage"; mv -f "$stage" "$3"' \
