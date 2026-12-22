@@ -116,11 +116,19 @@ if [[ ! -e "$home/.config/spanley/config.json" ]]; then
 fi
 unset token SPANLEY_ENROLL_TOKEN
 
+# install-service stops the running daemon and loads the new one. Up to v0.0.4 it loaded it before
+# launchd had finished stopping the old one, which fails, so load it here until it is running.
 if [[ "$auto_update" == false ]]; then
-  as_user "$bin" install-service --no-auto-update
+  as_user "$bin" install-service --no-auto-update || true
 else
-  as_user "$bin" install-service
+  as_user "$bin" install-service || true
 fi
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  launchctl print "gui/$uid_num/dev.spanley.daemon" >/dev/null 2>&1 && break
+  sleep 1
+  as_user launchctl bootstrap "gui/$uid_num" "$agent" 2>/dev/null || true
+done
+launchctl print "gui/$uid_num/dev.spanley.daemon" >/dev/null 2>&1 || fail "the LaunchAgent at $agent did not start"
 
 # Older installs put a root-owned binary here; the LaunchAgent now runs the user's copy instead. No
 # symlink replaces it: a root-owned path must never lead to a file the user can change.

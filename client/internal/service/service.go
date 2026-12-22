@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Options struct {
@@ -55,10 +56,20 @@ func Install(opts Options) (string, error) {
 		}
 		domain := fmt.Sprintf("gui/%d", os.Getuid())
 		_ = exec.Command("launchctl", "bootout", domain+"/dev.spanley.daemon").Run()
-		if out, err := exec.Command("launchctl", "bootstrap", domain, plistPath).CombinedOutput(); err != nil {
-			return plistPath, fmt.Errorf("wrote %s but launchctl bootstrap failed: %w (%s)", plistPath, err, string(out))
+		// bootout returns before launchd has finished stopping the old daemon, and bootstrap fails
+		// until it has, so retry for a few seconds.
+		var lastErr error
+		for attempt := 0; attempt < 20; attempt++ {
+			if attempt > 0 {
+				time.Sleep(500 * time.Millisecond)
+			}
+			out, err := exec.Command("launchctl", "bootstrap", domain, plistPath).CombinedOutput()
+			if err == nil {
+				return plistPath, nil
+			}
+			lastErr = fmt.Errorf("wrote %s but launchctl bootstrap failed: %w (%s)", plistPath, err, strings.TrimSpace(string(out)))
 		}
-		return plistPath, nil
+		return plistPath, lastErr
 
 	case "linux":
 		unitDir := filepath.Join(home, ".config", "systemd", "user")
