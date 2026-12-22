@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -235,6 +236,14 @@ func findOrCreateSocialUser(ctx context.Context, profile *social.Profile) (*mode
 	if err == nil {
 		// Only directory-provisioned accounts can be linked at first Google sign-in.
 		if existing.Password != nil || existing.ProviderID != nil {
+			return nil, nil
+		}
+		// Members added without a login need an invitation before they can sign in.
+		memberships, err := model.Query[models.OrganizationMember]().WhereEq("user_id", existing.ID).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(memberships) > 0 && !slices.ContainsFunc(memberships, func(m models.OrganizationMember) bool { return !m.LoginDisabled }) {
 			return nil, nil
 		}
 		now := time.Now().UTC()

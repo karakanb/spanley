@@ -56,8 +56,25 @@ func Index(r *web.Request) *web.Response {
 		OrderBy("name").
 		Get(r)
 
+	type assignee struct {
+		ID    int64  `json:"id"`
+		Name  string `json:"name"`
+		Email string `json:"email"`
+	}
+	assignees := []assignee{}
+	if member.IsAdmin() || user.IsSuperAdmin {
+		assignees, err = db.Select[assignee](r, `
+			select u.id, u.name, u.email from organization_members om join users u on u.id = om.user_id
+			where om.organization_id = ? order by lower(u.name), u.id
+		`, org.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	return inertia.Render("Devices/Index", inertia.Props{
 		"devices":          deviceList,
+		"assignees":        assignees,
 		"enrollmentTokens": tokens,
 		"recentCommands":   commands,
 		"teams":            teams,
@@ -166,6 +183,84 @@ func Update(r *web.Request) *web.Response {
 	}, r.IP())
 
 	inertia.Flash(r, "status", "Device configuration updated.")
+	return web.Back()
+}
+
+type AssignDeviceForm struct {
+	UserID              *int64 `json:"user_id"`
+	IncludePastSessions bool   `json:"include_past_sessions"`
+}
+
+// Assign records which member a device belongs to. Devices enrolled with a shared token
+// only report an unverified git email, so an admin has to say who owns them.
+func Assign(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	org, member, err := spanley.ActiveOrganization(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !member.IsAdmin() && !user.IsSuperAdmin {
+		return web.Abort(http.StatusForbidden)
+	}
+	id, err := r.PathInt("device")
+	if err != nil {
+		return web.Fail(err)
+	}
+	dev, err := model.Query[models.Device]().WhereEq("id", id).WhereEq("organization_id", org.ID).First(r)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	form, err := r.Bind[AssignDeviceForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	notMember := errors.New("assignee is not a member")
+	var sessions int64
+	err = db.TransactionWithAttempts(r, 3, func(ctx context.Context) error {
+		sessions = 0
+		if form.UserID != nil {
+			// Hold the membership so a concurrent removal also revokes this device.
+			rows, err := db.Select[struct{ ID int64 }](ctx, "select id from organization_members where organization_id=? and user_id=? for share", org.ID, *form.UserID)
+			if err != nil {
+				return err
+			}
+			if len(rows) == 0 {
+				return notMember
+			}
+		}
+		if _, err := db.Table("devices").WhereEq("id", dev.ID).Update(ctx, db.Values{"user_id": form.UserID}); err != nil {
+			return err
+		}
+		if !form.IncludePastSessions {
+			return nil
+		}
+		owner, err := spanley.LockDeviceOwner(ctx, dev.ID)
+		if err != nil {
+			return err
+		}
+		sessions, err = db.Table("trace_sessions").WhereEq("organization_id", org.ID).WhereEq("device_id", dev.ID).
+			Update(ctx, db.Values{"user_id": owner.UserID, "team_id": owner.TeamID})
+		return err
+	})
+	if errors.Is(err, notMember) {
+		return web.Invalid("user_id", "Choose a member of this organization.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "device.assigned", "device", strconv.FormatInt(dev.ID, 10), map[string]any{
+		"from_user_id":     dev.UserID,
+		"to_user_id":       form.UserID,
+		"sessions_updated": sessions,
+	}, r.IP())
+
+	if form.UserID == nil {
+		inertia.Flash(r, "status", "Device unassigned.")
+	} else {
+		inertia.Flash(r, "status", "Device assigned.")
+	}
 	return web.Back()
 }
 
@@ -483,6 +578,7 @@ func ApproveDeviceAuth(r *web.Request) *web.Response {
 		member, err := model.Query[models.OrganizationMember]().
 			WhereEq("organization_id", orgID).
 			WhereEq("user_id", user.ID).
+			WhereEq("login_disabled", false).
 			With("organization").
 			First(r)
 		if err != nil || member.Organization == nil {

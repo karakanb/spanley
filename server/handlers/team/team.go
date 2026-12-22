@@ -77,13 +77,96 @@ func Index(r *web.Request) *web.Response {
 	`, org.ID)
 
 	return inertia.Render("Team/Index", inertia.Props{
-		"members":     members,
-		"invitations": invitations,
-		"teams":       teams,
-		"memberStats": stats,
-		"canManage":   member.IsAdmin() || user.IsSuperAdmin,
-		"appUrl":      services.From(r).AppURL,
+		"members":      members,
+		"invitations":  invitations,
+		"teams":        teams,
+		"memberStats":  stats,
+		"canManage":    member.IsAdmin() || user.IsSuperAdmin,
+		"linksSuffice": services.From(r).InviteLinksSuffice(),
+		"appUrl":       services.From(r).AppURL,
 	})
+}
+
+type MemberForm struct {
+	Name   string `json:"name"`
+	Email  string `json:"email" transform:"lowercase"`
+	TeamID *int64 `json:"team_id"`
+}
+
+func (f *MemberForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
+	)
+}
+
+// StoreMember adds someone who can own devices and sessions but cannot sign in.
+// Accepting a later invitation gives them access.
+func StoreMember(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	org, actor, err := spanley.ActiveOrganization(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !actor.IsAdmin() && !user.IsSuperAdmin {
+		return web.Abort(http.StatusForbidden)
+	}
+	form, err := r.Validate[MemberForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.TeamID != nil {
+		if _, err := model.Query[models.Team]().WhereEq("id", *form.TeamID).WhereEq("organization_id", org.ID).First(r); err != nil {
+			return web.Abort(http.StatusNotFound)
+		}
+	}
+
+	var added models.OrganizationMember
+	err = db.Transaction(r, func(ctx context.Context) error {
+		person, err := model.Query[models.User]().WhereEq("email", form.Email).First(ctx)
+		if db.IsNotFound(err) {
+			person = models.User{Name: form.Name, Email: form.Email}
+			err = model.Create(ctx, &person)
+		} else if err == nil && !person.HasCredentials() {
+			// Someone removed earlier and never signed in: use the name just entered.
+			_, err = db.Exec(ctx, "update users set name=?, updated_at=now() where id=? and not exists(select 1 from organization_members where user_id=users.id)", form.Name, person.ID)
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, "delete from organization_removals where organization_id=? and user_id=?", org.ID, person.ID); err != nil {
+			return err
+		}
+		added = models.OrganizationMember{OrganizationID: org.ID, UserID: person.ID, Role: models.RoleMember, LoginDisabled: true, JoinedAt: time.Now().UTC()}
+		if err := model.Create(ctx, &added); err != nil {
+			return err
+		}
+		if form.TeamID == nil {
+			return nil
+		}
+		return model.Create(ctx, &models.TeamMember{OrganizationID: org.ID, TeamID: *form.TeamID, UserID: person.ID, Role: "member"})
+	})
+	if db.IsUniqueViolation(err) {
+		return web.Invalid("email", "This person is already a member.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	spanley.RecordAudit(r, org.ID, &user.ID, nil, "member.created", "organization_member", strconv.FormatInt(added.ID, 10), map[string]any{
+		"email": form.Email, "login_disabled": true,
+	}, r.IP())
+	inertia.Flash(r, "status", fmt.Sprintf("%s added.", form.Name))
+	return web.Back()
+}
+
+// needsAccountSetup reports whether an invited account has never been able to sign in, so its
+// invitation should set a password. Directory accounts with access sign in with Google instead.
+func needsAccountSetup(ctx context.Context, user *models.User) (bool, error) {
+	if user.HasCredentials() {
+		return false, nil
+	}
+	hasAccess, err := model.Query[models.OrganizationMember]().WhereEq("user_id", user.ID).WhereEq("login_disabled", false).Exists(ctx)
+	return !hasAccess, err
 }
 
 type InviteForm struct {
@@ -216,13 +299,23 @@ func ShowInvite(r *web.Request) *web.Response {
 
 	expired := time.Now().UTC().After(inv.ExpiresAt) || inv.AcceptedAt != nil
 	user := models.CurrentUser(r)
-	exists, err := model.Query[models.User]().WhereEq("email", inv.Email).Exists(r)
-	if err != nil {
-		return web.Fail(err)
+	mustLogin := false
+	if user == nil {
+		existing, err := model.Query[models.User]().WhereEq("email", inv.Email).First(r)
+		if err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+		if err == nil {
+			setup, err := needsAccountSetup(r, &existing)
+			if err != nil {
+				return web.Fail(err)
+			}
+			mustLogin = !setup
+		}
 	}
 	return inertia.Render("Team/AcceptInvite", inertia.Props{
-		"mustLogin":    user == nil && exists,
-		"needsCode":    user == nil || user.EmailVerifiedAt == nil,
+		"mustLogin":    mustLogin,
+		"needsCode":    !services.From(r).InviteLinksSuffice() && (user == nil || user.EmailVerifiedAt == nil),
 		"wrongAccount": user != nil && !strings.EqualFold(user.Email, inv.Email),
 		"invitation":   inv,
 		"expired":      expired,
@@ -239,7 +332,7 @@ type AcceptInviteForm struct {
 // Confirm mailbox ownership independently of the shareable invitation.
 func SendCode(r *web.Request) *web.Response {
 	svc := services.From(r)
-	if svc.Production && !svc.MailConfigured {
+	if svc.InviteLinksSuffice() || svc.Production && !svc.MailConfigured {
 		return web.Invalid("code", "Ask your administrator to configure email delivery.")
 	}
 	inv, err := model.Query[models.OrganizationInvitation]().WhereEq("token", r.PathValue("token")).WhereNull("accepted_at").WhereGt("expires_at", time.Now().UTC()).First(r)
@@ -286,21 +379,29 @@ func AcceptInvite(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	creating := user == nil
 	if creating {
-		exists, err := model.Query[models.User]().WhereEq("email", inv.Email).Exists(r)
-		if err != nil {
+		existing, err := model.Query[models.User]().WhereEq("email", inv.Email).First(r)
+		if err != nil && !db.IsNotFound(err) {
 			return web.Fail(err)
 		}
-		if exists {
-			return web.Redirect("/login")
+		if err == nil {
+			setup, err := needsAccountSetup(r, &existing)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if !setup {
+				return web.Redirect("/login")
+			}
 		}
 		if strings.TrimSpace(form.Name) == "" || len(form.Name) > 255 || len(form.Password) < 8 {
 			return web.Invalid("password", "Enter your name and a password of at least 8 characters.")
 		}
-		user = &models.User{Name: strings.TrimSpace(form.Name), Email: inv.Email}
+		// Zero ID unless an admin already added this person without a login.
+		user = &existing
+		user.Name, user.Email = strings.TrimSpace(form.Name), inv.Email
 	} else if !strings.EqualFold(user.Email, inv.Email) {
 		return web.Abort(http.StatusForbidden)
 	}
-	verify := user.EmailVerifiedAt == nil
+	verify := !services.From(r).InviteLinksSuffice() && (creating || user.EmailVerifiedAt == nil)
 	if verify {
 		if _, err := rate.Attempt(r, fmt.Sprintf("invite-confirm:%d", inv.ID), rate.PerMinute(8)); err != nil {
 			return web.Fail(err)
@@ -331,10 +432,23 @@ func AcceptInvite(r *web.Request) *web.Response {
 			return spent
 		}
 		if creating {
-			user.EmailVerifiedAt = &now
+			if verify {
+				user.EmailVerifiedAt = &now
+			}
 			user.LastActiveAt = &now
-			if err := model.Create(ctx, user); err != nil {
-				return err
+			if user.ID == 0 {
+				if err := model.Create(ctx, user); err != nil {
+					return err
+				}
+			} else {
+				n, err := db.Table("users").WhereEq("id", user.ID).WhereNull("password").WhereNull("provider_id").Update(ctx, db.Values{
+					"name": user.Name, "password": user.Password, "email_verified_at": user.EmailVerifiedAt, "last_active_at": now})
+				if err != nil {
+					return err
+				}
+				if n != 1 {
+					return spent
+				}
 			}
 		} else if verify {
 			if _, err := db.Table("users").WhereEq("id", user.ID).Update(ctx, db.Values{"email_verified_at": now}); err != nil {
@@ -342,6 +456,9 @@ func AcceptInvite(r *web.Request) *web.Response {
 			}
 		}
 		if _, err := db.Exec(ctx, "delete from organization_removals where organization_id=? and user_id=?", inv.OrganizationID, user.ID); err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, "update organization_members set login_disabled=false, role=?, updated_at=now() where organization_id=? and user_id=? and login_disabled", inv.Role, inv.OrganizationID, user.ID); err != nil {
 			return err
 		}
 		if _, err := spanley.AddMemberToOrganization(ctx, inv.Organization, user, inv.Role, nil, nil, nil); err != nil {
@@ -410,6 +527,9 @@ func UpdateMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if target.LoginDisabled && form.Role != target.Role {
+		return web.Invalid("role", "Invite this member to give them access and a role.")
+	}
 	if target.UserID == actor.UserID && form.Role != actor.Role ||
 		(actor.Role != models.RoleOwner && (target.Role == models.RoleOwner || form.Role == models.RoleOwner)) {
 		return web.Abort(http.StatusForbidden)

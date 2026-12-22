@@ -52,11 +52,12 @@ func New(env *config.Env, app *laravel.App) Services {
 		}
 	}
 	environment := env.String("APP_ENV", "production")
+	mailer := env.String("MAIL_MAILER", "log")
 	store := spanley.NewTraceStore(s3Disk, s3Bucket != "")
 	store.AllowLocalFallback = environment == "local" || environment == "testing"
 	return Services{
 		Production:            environment != "local" && environment != "testing",
-		MailConfigured:        env.String("MAIL_MAILER", "log") != "log",
+		MailConfigured:        mailer != "log" && (mailer != "resend" || env.String("RESEND_API_KEY", "") != ""),
 		BootstrapToken:        env.String("SPANLEY_BOOTSTRAP_TOKEN", ""),
 		VerifiedDomains:       domains,
 		MultiTenant:           env.Bool("SPANLEY_MULTI_TENANT", false),
@@ -70,6 +71,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		DeviceIngestPerMinute: devRate,
 		OrgIngestPerMinute:    orgRate,
 	}
+}
+
+// InviteLinksSuffice reports whether an invitation link alone lets a new person join. Without
+// email there is no way to deliver a code, so admins hand the link over privately. Servers shared
+// by separate organizations still need proof of mailbox ownership.
+func (s Services) InviteLinksSuffice() bool {
+	return !s.MailConfigured && !s.MultiTenant
 }
 
 func From(ctx context.Context) *Services {

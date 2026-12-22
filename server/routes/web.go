@@ -68,6 +68,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		// Devices, Fleet Rollout & OAuth Device Authorization
 		route.Get("/devices", devices.Index).Name("devices.index")
 		route.Patch("/devices/{device}", devices.Update).Name("devices.update")
+		route.Patch("/devices/{device}/owner", devices.Assign).Name("devices.assign")
 		route.Delete("/devices/{device}", devices.Destroy).Name("devices.destroy")
 		route.Post("/devices/{device}/commands", devices.IssueCommand).Name("devices.commands")
 		route.Post("/enrollment-tokens", devices.CreateEnrollmentToken).Name("enrollment-tokens.store")
@@ -79,6 +80,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/team", team.Index).Name("team.index")
 		route.Post("/team/invitations", team.StoreInvite).Name("team.invitations.store")
 		route.Delete("/team/invitations/{invitation}", team.RevokeInvite).Name("team.invitations.destroy")
+		route.Post("/team/members", team.StoreMember).Name("team.members.store")
 		route.Patch("/team/members/{member}", team.UpdateMember).Name("team.members.update")
 		route.Delete("/team/members/{member}", team.RemoveMember).Name("team.members.destroy")
 		route.Post("/team/groups", team.CreateTeam).Name("team.groups.store")

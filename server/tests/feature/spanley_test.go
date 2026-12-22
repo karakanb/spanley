@@ -396,6 +396,7 @@ func TestTeamInvitationsAndGoogleWorkspaceSync(t *testing.T) {
 	}
 
 	// A new account must prove mailbox ownership independently of the link.
+	services.From(ctx).MailConfigured = true
 	emails := mailtest.New(client)
 	client.Post(fmt.Sprintf("/invitations/%s/code", inv.Token), url.Values{}).AssertOK()
 	if len(emails.Emails()) != 1 {

@@ -27,7 +27,7 @@ Device tokens are stored on the server as cryptographic hashes (`token_hash`) an
 
 A few important behaviors:
 
-- **Browser approval vs. MDM**: Devices linked to a user via browser approval at `/device` are automatically revoked (HTTP `403`) if that user is removed from the org. Headless/MDM-enrolled devices only store `git_email` as self-reported metadata and are never linked to a user account, so they must be revoked separately during offboarding.
+- **Browser approval vs. MDM**: Devices linked to a user via browser approval at `/device` are automatically revoked (HTTP `403`) if that user is removed from the org. Headless/MDM-enrolled devices only store `git_email` as self-reported metadata and start out unassigned. Once an admin assigns one to a member in **Devices**, removing that member revokes it too. Unassigned devices must be revoked separately during offboarding.
 - **Session scoping**: Sessions are keyed by `(organization, device, agent, external_session_id)`. Re-enrolling a laptop issues a new device ID and can split an ongoing session across two records.
 - **Remote controls**: Admins can restrict `AllowedAgents`, toggle `AllowRemoteCommands`, and pause collection remotely (collection also pauses automatically if a device's watched agents have no overlap with the org's allowed agents). Devices with `command:exec` only execute five allowlisted actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`) under an at-least-once 5-minute delivery lease (the server records the first reported result and ignores duplicates).
 
