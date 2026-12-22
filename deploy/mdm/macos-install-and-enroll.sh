@@ -88,7 +88,8 @@ esac
 
 asset="spanley-${version}-darwin-${arch}"
 base_url="https://github.com/${repo}/releases/download/v${version}"
-tmp="$(mktemp -d)"
+# Not root's default temp folder (/var/folders/...), which the user cannot enter to copy the binary.
+tmp="$(mktemp -d /private/tmp/spanley.XXXXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
 
 for name in "$asset" SHA256SUMS; do
@@ -102,7 +103,10 @@ chmod 0755 "$tmp"
 chmod 0644 "${tmp}/${asset}"
 
 as_user mkdir -p "$bin_dir"
-as_user /bin/sh -c 'set -e; stage=$(mktemp "$1/.spanley.XXXXXXXX"); cp "$2" "$stage"; chmod 0755 "$stage"; mv -f "$stage" "$3"' \
+# Also clears stage files that earlier failed runs left behind.
+as_user /bin/sh -c 'set -e; find "$1" -maxdepth 1 -type f -name ".spanley.*" -delete
+  stage=$(mktemp "$1/.spanley.XXXXXXXX"); trap "rm -f \"$stage\"" EXIT
+  cp "$2" "$stage"; chmod 0755 "$stage"; mv -f "$stage" "$3"' \
   sh "$bin_dir" "${tmp}/${asset}" "$bin"
 as_user "$bin" version
 
