@@ -26,6 +26,11 @@ type User struct {
 	UpdatedAt             time.Time        `json:"updated_at"`
 }
 
+// HasCredentials reports whether the account has any way to sign in.
+func (u User) HasCredentials() bool {
+	return u.Password != nil || u.ProviderID != nil
+}
+
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
 }

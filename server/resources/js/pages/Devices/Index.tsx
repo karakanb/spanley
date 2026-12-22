@@ -1,5 +1,5 @@
-import { router, useForm, usePage } from '@inertiajs/react';
-import { KeyRound, Laptop, MoreHorizontal, Play, Plus, Settings2, Terminal, Trash2 } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { KeyRound, Laptop, MoreHorizontal, Play, Plus, Settings2, Terminal, Trash2, UserRound } from 'lucide-react';
 import * as React from 'react';
 import { AgentLogo } from '@/components/AgentBadge';
 import { CodeBlock } from '@/components/CopyButton';
@@ -35,6 +35,7 @@ import type { Device, DeviceCommand, EnrollmentToken, SharedPageProps, Team } fr
 
 interface DevicesIndexProps {
     devices: Device[];
+    assignees: { id: number; name: string; email: string }[];
     enrollmentTokens: EnrollmentToken[];
     recentCommands: DeviceCommand[];
     teams: Team[];
@@ -113,6 +114,7 @@ export default function DevicesIndex({
     enrollmentTokens,
     recentCommands,
     teams,
+    assignees,
     canManage,
     appUrl,
     availableAgents,
@@ -125,6 +127,7 @@ export default function DevicesIndex({
     const [activeTab, setActiveTab] = React.useState<DevicesTab>('fleet');
     const [editingDevice, setEditingDevice] = React.useState<Device | null>(null);
     const [commandDevice, setCommandDevice] = React.useState<Device | null>(null);
+    const [assigningDevice, setAssigningDevice] = React.useState<Device | null>(null);
     const [tokenModalOpen, setTokenModalOpen] = React.useState(false);
     const [revealOpen, setRevealOpen] = React.useState(createdToken !== null);
 
@@ -148,6 +151,34 @@ export default function DevicesIndex({
         max_uses: '' as string | number,
         expires_in_days: 90,
     });
+
+    const assignForm = useForm({
+        user_id: '',
+        include_past_sessions: true,
+    });
+
+    const openAssign = (d: Device) => {
+        const suggested = assignees.find((a) => a.email.toLowerCase() === d.git_email?.toLowerCase());
+        assignForm.clearErrors();
+        assignForm.setData({
+            user_id: String(d.user_id ?? suggested?.id ?? ''),
+            include_past_sessions: true,
+        });
+        setAssigningDevice(d);
+    };
+
+    const saveAssignment = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!assigningDevice) return;
+        assignForm.transform((data) => ({
+            ...data,
+            user_id: data.user_id ? Number(data.user_id) : null,
+        }));
+        assignForm.patch(`/devices/${assigningDevice.id}/owner`, {
+            preserveScroll: true,
+            onSuccess: () => setAssigningDevice(null),
+        });
+    };
 
     const openEdit = (d: Device) => {
         setEditingDevice(d);
@@ -314,7 +345,10 @@ export default function DevicesIndex({
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <div>{d.user?.name || d.os_username || 'Unlinked'}</div>
+                                                    <div className="flex items-center gap-2">
+                                                        {d.user?.name || d.os_username || 'Unknown user'}
+                                                        {!d.user && <Badge variant="muted">Unassigned</Badge>}
+                                                    </div>
                                                     <div className="text-xs text-muted-foreground">
                                                         {d.user?.email || d.git_email || (
                                                             <span className="font-mono">{d.token_prefix}</span>
@@ -378,6 +412,10 @@ export default function DevicesIndex({
                                                                 >
                                                                     <Settings2 />
                                                                     Configure
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem onSelect={() => openAssign(d)}>
+                                                                    <UserRound />
+                                                                    Assign to member
                                                                 </DropdownMenuItem>
                                                                 {d.status !== 'revoked' && (
                                                                     <>
@@ -706,6 +744,78 @@ export default function DevicesIndex({
                                 Cancel
                             </Button>
                             <Button type="submit">Save changes</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Assign to member */}
+            <Dialog open={!!assigningDevice} onOpenChange={(open) => !open && setAssigningDevice(null)}>
+                <DialogContent>
+                    <form onSubmit={saveAssignment} className="grid gap-6">
+                        <DialogHeader>
+                            <DialogTitle>Assign device</DialogTitle>
+                            <DialogDescription>
+                                <span className="font-mono text-xs">{assigningDevice?.hostname}</span> reports user{' '}
+                                <span className="font-mono text-xs">{assigningDevice?.os_username}</span>
+                                {assigningDevice?.git_email && (
+                                    <>
+                                        {' '}
+                                        and git email{' '}
+                                        <span className="font-mono text-xs">{assigningDevice.git_email}</span>
+                                    </>
+                                )}
+                                .
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-2">
+                            <Label htmlFor="assign-member">Member</Label>
+                            <NativeSelect
+                                id="assign-member"
+                                className="w-full"
+                                value={assignForm.data.user_id}
+                                onChange={(e) => assignForm.setData('user_id', e.target.value)}
+                            >
+                                <option value="">Unassigned</option>
+                                {assignees.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                        {a.name} ({a.email})
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            {assignForm.errors.user_id && (
+                                <p className="text-sm text-destructive">{assignForm.errors.user_id}</p>
+                            )}
+                            <p className="text-sm text-muted-foreground">
+                                Not listed?{' '}
+                                <Link href="/team" className="text-foreground underline underline-offset-4">
+                                    Add them in Team
+                                </Link>
+                                . Removing a member from the organization revokes their devices.
+                            </p>
+                        </div>
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                            <Checkbox
+                                className="mt-0.5"
+                                checked={assignForm.data.include_past_sessions}
+                                onCheckedChange={(checked) =>
+                                    assignForm.setData('include_past_sessions', checked === true)
+                                }
+                            />
+                            <span>
+                                Include past sessions
+                                <span className="block text-muted-foreground">
+                                    Turn off when handing the device to someone new.
+                                </span>
+                            </span>
+                        </label>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setAssigningDevice(null)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={assignForm.processing}>
+                                Save
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>

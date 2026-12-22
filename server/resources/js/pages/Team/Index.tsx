@@ -36,6 +36,7 @@ interface TeamIndexProps {
         session_count: number;
     }[];
     canManage: boolean;
+    linksSuffice: boolean;
     appUrl: string;
 }
 
@@ -50,7 +51,15 @@ const ROLE_LABELS: Record<string, string> = {
 
 const roleLabel = (role: string) => ROLE_LABELS[role] ?? role;
 
-export default function TeamIndex({ members, invitations, teams, memberStats, canManage, appUrl }: TeamIndexProps) {
+export default function TeamIndex({
+    members,
+    invitations,
+    teams,
+    memberStats,
+    canManage,
+    linksSuffice,
+    appUrl,
+}: TeamIndexProps) {
     const page = usePage<SharedPageProps>();
     const isOwner = page.props.auth.role === 'owner';
     const flash = (page.flash ?? {}) as Record<string, unknown>;
@@ -59,10 +68,17 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
     const [activeTab, setActiveTab] = React.useState<TabId>('members');
     const [inviteOpen, setInviteOpen] = React.useState(false);
     const [groupOpen, setGroupOpen] = React.useState(false);
+    const [memberOpen, setMemberOpen] = React.useState(false);
 
     const inviteForm = useForm({
         emails: '',
         role: 'member',
+        team_id: '' as string | number,
+    });
+
+    const memberForm = useForm({
+        name: '',
+        email: '',
         team_id: '' as string | number,
     });
 
@@ -92,6 +108,26 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
         });
     };
 
+    const submitMember = (e: React.FormEvent) => {
+        e.preventDefault();
+        memberForm.transform((data) => ({
+            ...data,
+            team_id: data.team_id ? Number(data.team_id) : null,
+        }));
+        memberForm.post('/team/members', {
+            onSuccess: () => {
+                memberForm.reset();
+                setMemberOpen(false);
+                setActiveTab('members');
+            },
+        });
+    };
+
+    const inviteMember = (email: string) => {
+        inviteForm.setData('emails', email);
+        setInviteOpen(true);
+    };
+
     const submitGroup = (e: React.FormEvent) => {
         e.preventDefault();
         groupForm.post('/team/groups', {
@@ -117,6 +153,10 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                         <Button variant="outline" size="sm" onClick={() => setGroupOpen(true)}>
                             <Plus />
                             New team
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setMemberOpen(true)}>
+                            <Plus />
+                            Add without login
                         </Button>
                         <Button size="sm" onClick={() => setInviteOpen(true)}>
                             <UserPlus />
@@ -159,7 +199,7 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                     <Card className="gap-0 pb-0">
                         <CardHeader className="border-b pb-6">
                             <CardTitle>Members</CardTitle>
-                            <CardDescription>People with access to this organization</CardDescription>
+                            <CardDescription>People in this organization</CardDescription>
                         </CardHeader>
                         {members.length === 0 ? (
                             <EmptyState className="py-16" icon={Users} title="No members yet" />
@@ -213,7 +253,21 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {editable ? (
+                                                    {m.login_disabled ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <Badge variant="muted">No login</Badge>
+                                                            {canManage && m.user && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    aria-label={`Invite ${m.user.name}`}
+                                                                    onClick={() => inviteMember(m.user!.email)}
+                                                                >
+                                                                    Invite
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                    ) : editable ? (
                                                         <NativeSelect
                                                             className="w-28 [&_select]:h-8"
                                                             value={m.role}
@@ -436,8 +490,11 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                         <DialogHeader>
                             <DialogTitle>Invite members</DialogTitle>
                             <DialogDescription>
-                                Separate email addresses with commas or new lines. Share each link with its recipient.
-                                New accounts require an email verification code.
+                                Separate email addresses with commas or new lines. Spanley does not email the links, so
+                                send each one yourself.{' '}
+                                {linksSuffice
+                                    ? 'Anyone with a link can join as that person, so share it privately.'
+                                    : 'New accounts require an email verification code.'}
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4">
@@ -492,6 +549,71 @@ export default function TeamIndex({ members, invitations, teams, memberStats, ca
                             </Button>
                             <Button type="submit" disabled={inviteForm.processing}>
                                 Create invitations
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={memberOpen} onOpenChange={setMemberOpen}>
+                <DialogContent>
+                    <form onSubmit={submitMember} className="grid gap-6">
+                        <DialogHeader>
+                            <DialogTitle>Add member without login</DialogTitle>
+                            <DialogDescription>
+                                They can own devices and appear in analytics, but cannot sign in. No email is sent. You
+                                can invite them later.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-name">Name</Label>
+                                <Input
+                                    id="member-name"
+                                    value={memberForm.data.name}
+                                    onChange={(e) => memberForm.setData('name', e.target.value)}
+                                    required
+                                />
+                                {memberForm.errors.name && (
+                                    <p className="text-sm text-destructive">{memberForm.errors.name}</p>
+                                )}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-email">Email</Label>
+                                <Input
+                                    id="member-email"
+                                    type="email"
+                                    value={memberForm.data.email}
+                                    onChange={(e) => memberForm.setData('email', e.target.value)}
+                                    required
+                                />
+                                {memberForm.errors.email && (
+                                    <p className="text-sm text-destructive">{memberForm.errors.email}</p>
+                                )}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="member-team">Team</Label>
+                                <NativeSelect
+                                    id="member-team"
+                                    className="w-full"
+                                    value={memberForm.data.team_id}
+                                    onChange={(e) => memberForm.setData('team_id', e.target.value)}
+                                >
+                                    <option value="">None</option>
+                                    {teams.map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                            {t.name}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setMemberOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={memberForm.processing}>
+                                Add member
                             </Button>
                         </DialogFooter>
                     </form>

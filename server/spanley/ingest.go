@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -97,16 +98,7 @@ func IngestBatch(
 	}
 	prices := pricing.Current(ctx)
 
-	var userTeamID *int64
-	if device.UserID != nil {
-		if tm, err := model.Query[models.TeamMember]().WhereEq("organization_id", org.ID).WhereEq("user_id", *device.UserID).OrderBy("id").First(ctx); err == nil {
-			userTeamID = &tm.TeamID
-		} else if !db.IsNotFound(err) {
-			return result, fmt.Errorf("find device user's team: %w", err)
-		}
-	}
-
-	in := sessionIngest{prices: prices, org: org, device: device, teamID: userTeamID}
+	in := sessionIngest{prices: prices, org: org, device: device}
 	for _, sIn := range req.Sessions {
 		if !models.IsValidAgentType(sIn.AgentType) || sessionKey(sIn.ExternalSessionID) == "" {
 			return result, fmt.Errorf("invalid agent type or session identifier")
@@ -134,7 +126,32 @@ type sessionIngest struct {
 	prices *Catalogue
 	org    *models.Organization
 	device *models.Device
-	teamID *int64
+}
+
+// DeviceOwner is the member a device's sessions are credited to, and that member's first team.
+type DeviceOwner struct {
+	UserID *int64
+	TeamID *int64
+}
+
+// LockDeviceOwner reads the current owner and holds the device row for the rest of the transaction,
+// so a session created while an admin assigns the device is not left with the previous owner.
+func LockDeviceOwner(ctx context.Context, deviceID int64) (DeviceOwner, error) {
+	rows, err := db.Select[DeviceOwner](ctx, `
+		select d.user_id, (
+			select tm.team_id from team_members tm
+			where tm.organization_id = d.organization_id and tm.user_id = d.user_id
+			order by tm.id limit 1
+		) as team_id
+		from devices d where d.id = ? for no key update of d
+	`, deviceID)
+	if err != nil {
+		return DeviceOwner{}, fmt.Errorf("find device owner: %w", err)
+	}
+	if len(rows) == 0 {
+		return DeviceOwner{}, errors.New("device no longer exists")
+	}
+	return rows[0], nil
 }
 
 type sessionResult struct {
@@ -473,6 +490,10 @@ func (in *sessionIngest) lockSession(
 		return session, false, fmt.Errorf("find trace session: %w", err)
 	}
 
+	owner, err := LockDeviceOwner(ctx, in.device.ID)
+	if err != nil {
+		return session, false, err
+	}
 	startedAt := now
 	if earliest != nil {
 		startedAt = *earliest
@@ -492,8 +513,8 @@ func (in *sessionIngest) lockSession(
 	session = models.TraceSession{
 		OrganizationID:    in.org.ID,
 		DeviceID:          &in.device.ID,
-		UserID:            in.device.UserID,
-		TeamID:            in.teamID,
+		UserID:            owner.UserID,
+		TeamID:            owner.TeamID,
 		AgentType:         sIn.AgentType,
 		ExternalSessionID: sessionKey(sIn.ExternalSessionID),
 		Title:             columnPtr(truncateString(sIn.Title, 200)),

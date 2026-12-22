@@ -407,6 +407,7 @@ func SwitchOrganization(r *web.Request) *web.Response {
 	exists, err := model.Query[models.OrganizationMember]().
 		WhereEq("organization_id", form.OrganizationID).
 		WhereEq("user_id", user.ID).
+		WhereEq("login_disabled", false).
 		Exists(r)
 	if err != nil || !exists {
 		return web.Abort(http.StatusForbidden)

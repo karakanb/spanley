@@ -42,7 +42,7 @@ For CI boxes, cloud dev environments, or scripted installs, create an enrollment
 printf '%s\n' "$SPANLEY_ENROLL_TOKEN" | spanley enroll --server https://spanley.example.com --token-stdin
 ```
 
-You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata — it doesn't link the device to a user account.
+You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata — it doesn't link the device to a user account. An admin can do that from **Devices** → **Assign to member**.
 
 ### macOS MDM rollout (Jamf Pro, Mosyle, Kandji, Fleet, Intune)
 

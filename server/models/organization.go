@@ -61,6 +61,7 @@ type OrganizationMember struct {
 	Department     *string   `json:"department"`
 	Title          *string   `json:"title"`
 	ExternalID     *string   `json:"external_id"`
+	LoginDisabled  bool      `json:"login_disabled" db:",default"`
 	JoinedAt       time.Time `json:"joined_at" db:",default"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
@@ -154,6 +155,7 @@ func ManageOrganization(orgID int64) auth.Ability[User] {
 		member, err := model.Query[OrganizationMember]().
 			WhereEq("organization_id", orgID).
 			WhereEq("user_id", user.ID).
+			WhereEq("login_disabled", false).
 			First(ctx)
 		if err != nil {
 			return auth.Deny("You do not belong to this organization.")
@@ -170,6 +172,7 @@ func AccessOrganization(orgID int64) auth.Ability[User] {
 		exists, err := model.Query[OrganizationMember]().
 			WhereEq("organization_id", orgID).
 			WhereEq("user_id", user.ID).
+			WhereEq("login_disabled", false).
 			Exists(ctx)
 		if err != nil {
 			return err

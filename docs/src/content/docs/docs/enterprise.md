@@ -70,9 +70,19 @@ For standard AWS S3, leave `AWS_ENDPOINT` unset and `AWS_USE_PATH_STYLE_ENDPOINT
 
 Public signup stays closed after you create the first workspace.
 
-### Email invitations
+### Invitations
 
-Configure an email provider such as Resend (`MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`) and send invite links from **Team**. Existing users sign in normally; new or unverified email addresses confirm ownership with a 15-minute code.
+Create invite links in **Team** and send them yourself; Spanley doesn't email them. Existing users sign in normally.
+
+- **Without email configured**: the link is enough for a new person to join. Anyone who has it can use it once within 14 days, so share it privately and revoke unused ones.
+- **With email configured** (such as `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`): new or unverified email addresses also confirm ownership with a 15-minute code.
+- **With `SPANLEY_MULTI_TENANT=true`**: the code is always required, so email must be configured.
+
+To give someone admin access, choose the **Admin** role when you create the invitation.
+
+### Members without a login
+
+Use **Team** → **Add without login** for people who should own devices and appear in analytics but don't need the web UI. They can't sign in with a password or Google. Invite them later to give them access; accepting the invitation keeps their devices and sessions.
 
 ### Google Workspace SSO and domain auto-join
 

@@ -23,6 +23,7 @@ type OrgMembership struct {
 func UserOrganizations(ctx context.Context, userID int64) ([]OrgMembership, error) {
 	members, err := model.Query[models.OrganizationMember]().
 		WhereEq("user_id", userID).
+		WhereEq("login_disabled", false).
 		With("organization").
 		OrderBy("id").
 		Get(ctx)
@@ -52,6 +53,7 @@ func ActiveOrganization(ctx context.Context, user *models.User) (*models.Organiz
 		member, err := model.Query[models.OrganizationMember]().
 			WhereEq("user_id", user.ID).
 			WhereEq("organization_id", *user.CurrentOrganizationID).
+			WhereEq("login_disabled", false).
 			With("organization").
 			First(ctx)
 		if err != nil && !db.IsNotFound(err) {
@@ -64,6 +66,7 @@ func ActiveOrganization(ctx context.Context, user *models.User) (*models.Organiz
 
 	member, err := model.Query[models.OrganizationMember]().
 		WhereEq("user_id", user.ID).
+		WhereEq("login_disabled", false).
 		With("organization").
 		OrderBy("id").
 		First(ctx)

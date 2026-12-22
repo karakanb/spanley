@@ -121,6 +121,7 @@ export interface OrganizationMember {
     department: string | null;
     title: string | null;
     external_id: string | null;
+    login_disabled: boolean;
     joined_at: string;
     user?: User;
 }
