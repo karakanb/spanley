@@ -11,18 +11,26 @@
 # Settings (Jamf Pro parameter, or environment variable for other MDMs):
 #   $4 SPANLEY_SERVER        HTTPS server URL. Needed only to enroll a new device.
 #   $5 SPANLEY_ENROLL_TOKEN  Organization enrollment token. Needed only to enroll a new device.
+#                            Both default to the values in the dev.spanley.agent configuration profile.
 #   $6 SPANLEY_VERSION       Release version without "v" (e.g. 0.0.4). Default: the latest release.
 #   $7 SPANLEY_REPO          GitHub repository. Default: karakanb/spanley.
 #   $8 SPANLEY_AUTO_UPDATE   Set to "false" to keep this version instead of updating automatically.
 
 set -euo pipefail
 
-server="${4:-${SPANLEY_SERVER:-}}"
-token="${5:-${SPANLEY_ENROLL_TOKEN:-}}"
+# The server URL and token can also come from the dev.spanley.agent configuration profile (see
+# dev.spanley.agent.mobileconfig), which keeps the enrollment token out of the MDM script.
+managed="/Library/Managed Preferences/dev.spanley.agent.plist"
+read_managed() {
+  if [[ -f "$managed" ]]; then /usr/libexec/PlistBuddy -c "Print :$1" "$managed" 2>/dev/null || true; fi
+}
+server="${4:-${SPANLEY_SERVER:-$(read_managed ServerURL)}}"
+token="${5:-${SPANLEY_ENROLL_TOKEN:-$(read_managed EnrollToken)}}"
 version="${6:-${SPANLEY_VERSION:-}}"
 repo="${7:-${SPANLEY_REPO:-karakanb/spanley}}"
 auto_update="${8:-${SPANLEY_AUTO_UPDATE:-true}}"
 version="${version#v}"
+pinned="$version"
 
 fail() { echo "spanley: $*" >&2; exit 2; }
 
@@ -41,6 +49,20 @@ home="$(dscl . -read "/Users/$user" NFSHomeDirectory | cut -d ' ' -f2-)"
 
 # Run a command as the console user in their login session, so launchctl and file ownership are theirs.
 as_user() { launchctl asuser "$uid_num" sudo -H -u "$user" -- "$@"; }
+
+bin_dir="$home/.local/bin"
+bin="$bin_dir/spanley"
+legacy="/usr/local/bin/spanley"
+agent="$home/Library/LaunchAgents/dev.spanley.daemon.plist"
+
+# Once set up, the daemon keeps itself current, so scheduled runs only repair a broken install. Pass a
+# version to force a reinstall.
+if [[ -z "$pinned" && -x "$bin" && ! -e "$legacy" && -e "$home/.config/spanley/config.json" ]] &&
+  grep -qF "<string>$bin</string>" "$agent" 2>/dev/null &&
+  launchctl print "gui/$uid_num/dev.spanley.daemon" >/dev/null 2>&1; then
+  echo "spanley: already installed at $bin and running; it updates itself"
+  exit 0
+fi
 
 if [[ -z "$version" ]]; then
   latest="$(curl --proto '=https' --fail --silent --show-error --head --retry 3 \
@@ -70,8 +92,6 @@ xattr -c "${tmp}/${asset}" 2>/dev/null || true
 chmod 0755 "$tmp"
 chmod 0644 "${tmp}/${asset}"
 
-bin_dir="$home/.local/bin"
-bin="$bin_dir/spanley"
 as_user mkdir -p "$bin_dir"
 as_user /bin/sh -c 'set -e; stage=$(mktemp "$1/.spanley.XXXXXXXX"); cp "$2" "$stage"; chmod 0755 "$stage"; mv -f "$stage" "$3"' \
   sh "$bin_dir" "${tmp}/${asset}" "$bin"
@@ -91,9 +111,9 @@ fi
 
 # Older installs put a root-owned binary here; the LaunchAgent now runs the user's copy instead. No
 # symlink replaces it: a root-owned path must never lead to a file the user can change.
-legacy="/usr/local/bin/spanley"
 if [[ -f "$legacy" && ! -L "$legacy" && "$(stat -f %u "$legacy")" == 0 ]] && "$legacy" version 2>/dev/null | grep -q '^spanley v'; then
   rm -f "$legacy"
+  pkgutil --forget dev.spanley.cli >/dev/null 2>&1 || true
 fi
 
 echo "spanley: installed v${version} for ${user} at ${bin} (automatic updates: ${auto_update})"
