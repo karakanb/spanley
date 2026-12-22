@@ -94,7 +94,7 @@ func ShowRegister(r *web.Request) *web.Response {
 		"googleEnabled": svc.GoogleOAuthEnabled,
 		"multiTenant":   svc.MultiTenant,
 		"needsOrgName":  true,
-		"requireToken":  svc.Production || svc.BootstrapToken != "",
+		"requireToken":  svc.BootstrapToken != "",
 	})
 }
 
@@ -130,7 +130,7 @@ func Register(r *web.Request) *web.Response {
 	}
 
 	svc := services.From(r)
-	if (svc.Production || svc.BootstrapToken != "") && (svc.BootstrapToken == "" || subtle.ConstantTimeCompare([]byte(form.BootstrapToken), []byte(svc.BootstrapToken)) != 1) {
+	if svc.BootstrapToken != "" && subtle.ConstantTimeCompare([]byte(form.BootstrapToken), []byte(svc.BootstrapToken)) != 1 {
 		return web.Invalid("bootstrap_token", "A valid server setup token is required.")
 	}
 	hashed, err := hash.Make(r, form.Password)

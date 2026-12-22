@@ -9,10 +9,12 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 	"app/services"
 	"app/spanley"
@@ -60,6 +62,10 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	svc := services.From(r)
+	pendingOffload, err := svc.TraceStore.PendingOffloadCount(r, org.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("Settings/Index", inertia.Props{
 		"organization":    org,
 		"canManage":       member.IsAdmin() || user.IsSuperAdmin,
@@ -67,6 +73,7 @@ func Index(r *web.Request) *web.Response {
 		"googleWorkspace": googleConn,
 		"googleOAuth":     svc.GoogleOAuthEnabled,
 		"storageStats":    storageStats,
+		"pendingOffload":  pendingOffload,
 		"s3Config": map[string]any{
 			"configured": svc.TraceStore.S3Configured,
 			"bucket":     svc.S3Bucket,
@@ -217,16 +224,15 @@ func MigrateToS3(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", "Configure the S3 bucket before enabling offload.")
 		return web.Back()
 	}
-	count, err := svc.TraceStore.MigrateOrganizationEventsToS3(r, org)
-	if err != nil {
+	if _, err := queue.Dispatch(r, jobs.OffloadOrganization{OrganizationID: org.ID}); err != nil {
 		return web.Fail(err)
 	}
 
 	spanley.RecordAudit(r, org.ID, &user.ID, nil, "storage.migrated_to_s3", "organization", fmt.Sprintf("%d", org.ID), map[string]any{
-		"migrated_events": count,
+		"queued": true,
 	}, r.IP())
 
-	inertia.Flash(r, "status", fmt.Sprintf("Migrated %d trace event payloads from PostgreSQL to object storage.", count))
+	inertia.Flash(r, "status", "Queued background offload of PostgreSQL trace payloads to object storage.")
 	return web.Back()
 }
 

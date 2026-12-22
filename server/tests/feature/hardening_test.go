@@ -52,6 +52,52 @@ func TestInvitationRequiresIntendedAccount(t *testing.T) {
 	client.AssertDatabaseHas("organization_members", db.Values{"user_id": invited.ID, "organization_id": org.ID, "role": "admin"})
 }
 
+func TestFirstBootRegistrationWithoutTokenAndOptionalLock(t *testing.T) {
+	t.Run("open on empty db without bootstrap token", func(t *testing.T) {
+		client := tests.New(t)
+		services.From(client.Context()).Production = true
+		client.WithoutRedirects().Get("/").AssertRedirect("/register")
+		client.Post("/register", url.Values{
+			"name":                  {"First Owner"},
+			"email":                 {"owner@example.com"},
+			"organization_name":     {"Acme"},
+			"password":              {"supersecret123"},
+			"password_confirmation": {"supersecret123"},
+		}).AssertRedirect("/dashboard")
+		client.AssertDatabaseCount("organizations", 1)
+		client.Post("/logout", url.Values{}).AssertRedirect("/login")
+		client.WithoutRedirects().Get("/").AssertRedirect("/login")
+		client.WithoutRedirects().Get("/register").AssertRedirect("/login")
+		client.Post("/register", url.Values{
+			"name":                  {"Second User"},
+			"email":                 {"second@example.com"},
+			"password":              {"supersecret123"},
+			"password_confirmation": {"supersecret123"},
+		}).AssertStatus(403)
+	})
+
+	t.Run("enforces bootstrap token when configured", func(t *testing.T) {
+		locked := tests.New(t)
+		services.From(locked.Context()).BootstrapToken = "expected-secret-token"
+		locked.WithoutRedirects().Post("/register", url.Values{
+			"name":                  {"No Token"},
+			"email":                 {"notoken@example.com"},
+			"password":              {"supersecret123"},
+			"password_confirmation": {"supersecret123"},
+		}).AssertStatus(302)
+		locked.AssertDatabaseCount("organizations", 0)
+		locked.Post("/register", url.Values{
+			"bootstrap_token":       {"expected-secret-token"},
+			"name":                  {"Valid Owner"},
+			"email":                 {"valid@example.com"},
+			"organization_name":     {"Locked Org"},
+			"password":              {"supersecret123"},
+			"password_confirmation": {"supersecret123"},
+		}).AssertRedirect("/dashboard")
+		locked.AssertDatabaseCount("organizations", 1)
+	})
+}
+
 func TestClosedRegistrationAndVerifiedDomain(t *testing.T) {
 	client, org, _ := setupIngest(t)
 	ctx := client.Context()

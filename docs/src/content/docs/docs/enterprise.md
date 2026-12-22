@@ -15,7 +15,8 @@ SESSION_SECURE_COOKIE=true
 SPANLEY_MULTI_TENANT=false
 POSTGRES_PASSWORD=REPLACE_WITH_OPENSSL_HEX_24
 APP_KEY=base64:REPLACE_WITH_OPENSSL_BASE64_32
-SPANLEY_BOOTSTRAP_TOKEN=REPLACE_WITH_OPENSSL_HEX_32
+# Optional: require a setup token on /register when exposing a fresh instance publicly
+# SPANLEY_BOOTSTRAP_TOKEN=REPLACE_WITH_OPENSSL_HEX_32
 ```
 
 Point Caddy at `127.0.0.1:8000` for automatic TLS:
@@ -39,11 +40,7 @@ docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```
 
-Register the first workspace owner at `https://spanley.example.com/register` with `SPANLEY_BOOTSTRAP_TOKEN`, then delete `SPANLEY_BOOTSTRAP_TOKEN` from `.env` and recreate the containers:
-
-```bash
-docker compose up -d --no-build --force-recreate server worker scheduler
-```
+Open `https://spanley.example.com` to create the first workspace and owner account. Signup closes automatically afterward. *(If you set `SPANLEY_BOOTSTRAP_TOKEN`, you can remove it from `.env` and recreate the containers once setup is complete.)*
 
 Verify TLS and health from outside:
 

@@ -1,5 +1,5 @@
 package jobs
 
 var All = []any{
-	SyncModelPricing{}, TraceStorage{},
+	SyncModelPricing{}, TraceStorage{}, OffloadOrganization{},
 }

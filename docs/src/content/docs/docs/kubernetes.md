@@ -7,11 +7,10 @@ The Helm chart in `charts/spanley` deploys the Spanley HTTP server, queue worker
 
 ## 1. Create the environment Secret
 
-Generate `APP_KEY` and `SPANLEY_BOOTSTRAP_TOKEN`:
+Generate `APP_KEY`:
 
 ```bash
 export APP_KEY="base64:$(openssl rand -base64 32)"
-export SPANLEY_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
 ```
 
 Write a local Secret manifest (`spanley-env.yaml`, `chmod 600`, kept out of git) pointing at your PostgreSQL 16 instance over TLS:
@@ -26,10 +25,11 @@ type: Opaque
 stringData:
   APP_KEY: "base64:REPLACE_WITH_GENERATED_KEY"
   DATABASE_URL: "postgres://spanley:REPLACE_WITH_DB_PASSWORD@pg.example.internal:5432/spanley?sslmode=verify-full"
-  SPANLEY_BOOTSTRAP_TOKEN: "REPLACE_WITH_BOOTSTRAP_TOKEN"
   AWS_ACCESS_KEY_ID: "REPLACE_WITH_ACCESS_KEY"
   AWS_SECRET_ACCESS_KEY: "REPLACE_WITH_SECRET_KEY"
 ```
+
+*(If your Ingress is publicly reachable during first boot, you can optionally include `SPANLEY_BOOTSTRAP_TOKEN` to lock `/register` until you create the first owner.)*
 
 Create the namespace and apply the Secret:
 
@@ -85,7 +85,7 @@ helm upgrade --install spanley ./charts/spanley \
   --wait --timeout 10m
 ```
 
-## 4. Verify and lock down bootstrap signup
+## 4. Verify and create the first workspace
 
 Check rollout status and health endpoints:
 
@@ -99,15 +99,7 @@ curl -fsS https://spanley.example.com/api/v1/health
 
 `/api/v1/health` returns JSON with `"status":"ok"` and `"service":"spanley"`.
 
-Create the first workspace owner at `https://spanley.example.com/register` using `SPANLEY_BOOTSTRAP_TOKEN`. Then remove `SPANLEY_BOOTSTRAP_TOKEN` from `spanley-env.yaml`, re-apply the Secret, and restart the deployments so the token is gone from pod environments:
-
-```bash
-kubectl apply -f spanley-env.yaml
-kubectl -n spanley rollout restart \
-  deployment/spanley-spanley-server \
-  deployment/spanley-spanley-worker \
-  deployment/spanley-spanley-scheduler
-```
+Open `https://spanley.example.com` to create the first workspace and owner account. Signup closes automatically once the workspace is created.
 
 ## Upgrading
 

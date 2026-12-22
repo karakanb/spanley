@@ -6,12 +6,12 @@ This chart deploys the Spanley `server`, `worker`, and `scheduler` workloads alo
 
 - Kubernetes `>=1.25.0-0` and Helm v3
 - An external PostgreSQL 16 database (the chart does not provision PostgreSQL)
-- A Kubernetes Secret named by `existingSecret` (default `spanley-env`) containing `APP_KEY`, `DATABASE_URL`, and `SPANLEY_BOOTSTRAP_TOKEN` during initial setup
+- A Kubernetes Secret named by `existingSecret` (default `spanley-env`) containing `APP_KEY` and `DATABASE_URL` (plus optional `SPANLEY_BOOTSTRAP_TOKEN` if you want to lock `/register` on a public Ingress)
 - Operator-managed DNS and TLS certificates if enabling Ingress
 
 ## Install or Upgrade
 
-Store production environment variables in a mode `0600` file outside version control (such as `/secure/path/spanley.env`) containing `APP_KEY`, `SPANLEY_BOOTSTRAP_TOKEN`, `DATABASE_URL` with `sslmode=verify-full`, `APP_URL`, `SESSION_SECURE_COOKIE=true`, and any OAuth, mail, or S3 credentials. Pre-create the Kubernetes Secret in the `default` namespace from that file so passwords never appear in shell history or Helm values files.
+Store production environment variables in a mode `0600` file outside version control (such as `/secure/path/spanley.env`) containing `APP_KEY`, `DATABASE_URL` with `sslmode=verify-full`, `APP_URL`, `SESSION_SECURE_COOKIE=true`, and any OAuth, mail, or S3 credentials. Pre-create the Kubernetes Secret in the `default` namespace from that file so passwords never appear in shell history or Helm values files.
 
 ```bash
 kubectl create secret generic spanley-env \
@@ -39,7 +39,7 @@ kubectl rollout status deployment/spanley-spanley-worker
 kubectl rollout status deployment/spanley-spanley-scheduler
 ```
 
-Register the first owner at `https://spanley.example.com/register`, remove `SPANLEY_BOOTSTRAP_TOKEN` from `spanley-env`, and restart the deployments so signup remains closed.
+Open `https://spanley.example.com` to create the first workspace and owner account. Signup closes automatically once the first workspace exists.
 
 ## Key Defaults
 

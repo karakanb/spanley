@@ -15,7 +15,7 @@ Spanley runs best-effort secret redaction (`redact_secrets`), but regex-based ma
 
 - **Within a workspace**, every member can view all traces. Teams are organizational filters — they do **not** restrict trace visibility between teammates.
 - **Across organizations** (single-org or multi-tenant mode), Spanley enforces org-level data scoping at the application layer, while all orgs share the same server process, database, and operator trust boundary.
-- **Registration** is locked after initial setup. There are no default credentials and no production seeding. Delete `SPANLEY_BOOTSTRAP_TOKEN` as soon as the first owner is created and recreate your containers/pods.
+- **Registration** is open only when the database has zero organizations and locks itself permanently once the first owner registers. There are no default credentials and no production seeding. For public-internet installs, you can optionally set `SPANLEY_BOOTSTRAP_TOKEN` to require a setup token on `/register`.
 
 ## Device identity and scopes
 
@@ -43,7 +43,6 @@ Generate random secrets with `openssl` and keep them in a secret manager or Kube
 ```bash
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export APP_KEY="base64:$(openssl rand -base64 32)"
-export SPANLEY_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
 ```
 
 Back up `APP_KEY` carefully: losing or rotating it invalidates encrypted values and active sessions.

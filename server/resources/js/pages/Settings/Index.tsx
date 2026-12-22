@@ -35,6 +35,7 @@ interface SettingsIndexProps {
         event_count: number;
         raw_bytes: number;
     }[];
+    pendingOffload: number;
     s3Config: {
         configured: boolean;
         bucket: string;
@@ -118,6 +119,7 @@ export default function SettingsIndex({
     googleWorkspace,
     googleOAuth,
     storageStats,
+    pendingOffload,
     s3Config,
     auditLogs,
 }: SettingsIndexProps) {
@@ -410,7 +412,9 @@ export default function SettingsIndex({
                             {canManage && (
                                 <CardFooter className="justify-between gap-4 border-t py-6">
                                     <p className="text-sm text-muted-foreground">
-                                        Move payloads stored in PostgreSQL to object storage.
+                                        {pendingOffload > 0
+                                            ? `${formatNumber(pendingOffload)} payloads queued for background offload to object storage.`
+                                            : 'Queue existing PostgreSQL payloads for background offload to object storage.'}
                                     </p>
                                     <Button variant="outline" size="sm" onClick={migrateToS3}>
                                         Offload to object storage

@@ -33,7 +33,6 @@ You'll need Docker Compose v2 and `openssl`. Generate the secrets first and keep
 ```bash
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export APP_KEY="base64:$(openssl rand -base64 32)"
-export SPANLEY_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
 
 docker compose build server
 docker compose up -d --no-build --wait
@@ -46,12 +45,7 @@ curl -fsS http://localhost:8000/up
 curl -fsS http://localhost:8000/api/v1/health
 ```
 
-Open `http://localhost:8000/register` and create the first workspace owner using `SPANLEY_BOOTSTRAP_TOKEN`. Once that's done, signup closes automatically — unset the bootstrap token and recreate the app containers:
-
-```bash
-unset SPANLEY_BOOTSTRAP_TOKEN
-docker compose up -d --no-build --force-recreate server worker scheduler
-```
+Open `http://localhost:8000` to create the first workspace and owner account. Once the first workspace exists, public signup closes automatically. *(If you're exposing a fresh instance to the public internet before registering, you can optionally set `SPANLEY_BOOTSTRAP_TOKEN` to lock `/register` behind a secret.)*
 
 ## Try the CLI safely
 

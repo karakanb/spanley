@@ -14,12 +14,11 @@ This walkthrough gets a local Spanley stack running with Docker Compose and sync
 
 ## 1. Start the server stack
 
-Generate secrets for PostgreSQL, app encryption, and first-owner signup. Save them in a local `.env` file or secret manager if you plan to keep this instance around across restarts.
+Generate secrets for PostgreSQL and app encryption. Save them in a local `.env` file or secret manager if you plan to keep this instance around across restarts.
 
 ```bash
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export APP_KEY="base64:$(openssl rand -base64 32)"
-export SPANLEY_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
 ```
 
 Build the server image and bring up the stack:
@@ -48,14 +47,9 @@ curl -fsS http://localhost:8000/api/v1/health
 
 ## 2. Create the first workspace owner
 
-Spanley has no default admin account and doesn't seed production data. Open `http://localhost:8000/register`, fill in your details and organization name, and paste in your `SPANLEY_BOOTSTRAP_TOKEN`.
+Spanley has no default admin account and doesn't seed production data. Open `http://localhost:8000` (which redirects to `/register` on an empty database) and create your owner account and organization.
 
-Once that first workspace exists, public registration closes automatically. Clear `SPANLEY_BOOTSTRAP_TOKEN` from your shell (and `.env`, if you put it there) and recreate the containers so the token isn't sitting in their environment:
-
-```bash
-unset SPANLEY_BOOTSTRAP_TOKEN
-docker compose up -d --no-build --force-recreate server worker scheduler
-```
+Once that first workspace exists, public registration closes automatically. *(On public-internet installs, you can optionally set `SPANLEY_BOOTSTRAP_TOKEN` to require a setup token on `/register`.)*
 
 ## 3. Build the CLI
 

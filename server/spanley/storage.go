@@ -58,7 +58,58 @@ func (s *TraceStore) LoadPayload(ctx context.Context, event *models.TraceEvent) 
 	return nil, errors.New("event has neither a stored payload nor a storage key")
 }
 
-// MigrateOrganizationEventsToS3 handles one administrator-requested page.
+// QueueOrganizationOffload marks all inline PostgreSQL trace payloads for an organization
+// in bounded chunks so background workers can offload them without long table locks.
+func (s *TraceStore) QueueOrganizationOffload(ctx context.Context, orgID int64) (int64, error) {
+	const chunkSize = 10000
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		res, err := db.Exec(ctx, `
+			update trace_events
+			set offload_pending = true
+			where id in (
+				select id from trace_events
+				where organization_id = ?
+				  and storage_driver = 'database'
+				  and raw_payload is not null
+				  and not offload_pending
+				order by id
+				limit ?
+			)
+		`, orgID, chunkSize)
+		if err != nil {
+			return total, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return total, err
+		}
+		total += n
+		if n < chunkSize {
+			if total > 0 {
+				_, _ = db.Exec(ctx, "analyze trace_events")
+			}
+			return total, nil
+		}
+	}
+}
+
+// PendingOffloadCount reports how many trace events for an organization are queued for offload.
+func (s *TraceStore) PendingOffloadCount(ctx context.Context, orgID int64) (int64, error) {
+	row, err := db.SelectOne[struct{ Count int64 }](ctx,
+		"select count(*)::bigint as count from trace_events where organization_id=? and offload_pending and raw_payload is not null",
+		orgID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return row.Count, nil
+}
+
+// MigrateOrganizationEventsToS3 handles one administrator-requested page synchronously.
 func (s *TraceStore) MigrateOrganizationEventsToS3(ctx context.Context, org *models.Organization) (int, error) {
 	return s.offload(ctx, org.ID, 500)
 }
@@ -145,7 +196,7 @@ func (s *TraceStore) uploadPage(ctx context.Context, rows []upload, pendingOnly 
 	uploads, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
+	sem := make(chan struct{}, 16)
 	errs := make([]error, len(rows))
 	for i := range rows {
 		sem <- struct{}{}
@@ -166,21 +217,31 @@ func (s *TraceStore) uploadPage(ctx context.Context, rows []upload, pendingOnly 
 		if _, err := db.Exec(tx, "select id from trace_sessions where id in ("+placeholders(len(sessions))+") order by id for update", int64Args(sessions)...); err != nil {
 			return err
 		}
-		// Publish the entire page in one query. If the event changed while
-		// the network request was running, its old object remains queued for cleanup.
+		// Publish the entire page in one query. Lock the staged cleanup keys first so
+		// PostgreSQL never runs a correlated EXISTS (... FOR UPDATE) subplan per row.
 		values := make([]string, len(rows))
-		args := make([]any, 0, 3*len(rows)+1)
+		keyPlaceholders := make([]string, len(rows))
+		args := make([]any, 0, 4*len(rows)+1)
+		for i, row := range rows {
+			keyPlaceholders[i] = "?"
+			args = append(args, row.Key)
+		}
 		for i, row := range rows {
 			values[i] = "(?::bigint,?::text,?::text)"
 			args = append(args, row.ID, row.PayloadDigest, row.Key)
 		}
 		args = append(args, pendingOnly)
-		res, err := db.Exec(tx, `with published as (
+		res, err := db.Exec(tx, `with locked as (
+     select storage_key from trace_object_cleanup
+     where storage_key in (`+strings.Join(keyPlaceholders, ",")+`) and retry_at > now()
+     for update
+ ),
+ published as (
      update trace_events e set storage_driver='s3', storage_key=v.key, raw_payload=null, offload_pending=false
      from (values `+strings.Join(values, ",")+`) as v(id,digest,key)
+     join locked l on l.storage_key=v.key
      where e.id=v.id and e.payload_digest=v.digest and e.raw_payload is not null
        and (e.offload_pending or not ?::boolean)
-       and exists(select 1 from trace_object_cleanup c where c.storage_key=v.key and c.retry_at>now() for update)
      returning e.storage_key
  )
  delete from trace_object_cleanup c using published p where c.storage_key=p.storage_key`, args...)

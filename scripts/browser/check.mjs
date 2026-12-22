@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 
 const base = process.env.APP_URL;
 assert.match(base, /^http:\/\/localhost:\d+$/);
-assert(process.env.SPANLEY_BOOTSTRAP_TOKEN);
 const home = mkdtempSync(join(tmpdir(), 'spanley-test-'));
 const env = { HOME: home, PATH: process.env.PATH, SPANLEY_CONFIG: join(home, 'cfg'), SPANLEY_STATE: join(home, 'state') };
 const cli = (...args) => execFileSync('./bin/spanley', args, { env, encoding: 'utf8', timeout: 30000 });
@@ -28,7 +27,7 @@ try {
     await page.goto(base + '/register');
     const pass = randomBytes(20).toString('hex');
     const fields = {
-        bootstrap: process.env.SPANLEY_BOOTSTRAP_TOKEN,
+        ...(process.env.SPANLEY_BOOTSTRAP_TOKEN ? { bootstrap: process.env.SPANLEY_BOOTSTRAP_TOKEN } : {}),
         name: 'Test owner',
         email: 'test@example.com',
         org: 'Spanley Test',

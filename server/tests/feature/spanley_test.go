@@ -13,8 +13,10 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
+	"app/jobs"
 	"app/models"
 	"app/services"
 	"app/tests"
@@ -331,12 +333,27 @@ func TestMultiTenantIsolationAndS3StorageMigration(t *testing.T) {
 	// Cross-tenant user B must get 404 (not 200 and not leaking existence).
 	client.ActingAs(&userB).Get(fmt.Sprintf("/sessions/%d", sess.ID)).AssertStatus(http.StatusNotFound)
 
-	// Switch org A to S3 driver and migrate existing DB payloads to object storage.
+	// Switch org A to S3 driver and queue background migration of existing DB payloads.
+	queued := queuetest.New(client)
 	client.ActingAs(&userA).Patch("/settings/storage", url.Values{
 		"trace_storage_driver": {"s3"},
 	}).AssertStatus(http.StatusOK)
 
 	client.ActingAs(&userA).Post("/settings/storage/migrate-s3", url.Values{}).AssertStatus(http.StatusOK)
+	queued.AssertPushed(func(job queuetest.Job[jobs.OffloadOrganization]) bool {
+		return job.Job.OrganizationID == orgA.ID
+	})
+
+	// Event stays inline until the background worker executes OffloadOrganization.
+	evBefore, err := model.Query[models.TraceEvent]().WhereEq("trace_session_id", sess.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evBefore.StorageDriver != models.StorageDriverDatabase {
+		t.Fatalf("expected HTTP request to queue offload asynchronously, got driver=%s", evBefore.StorageDriver)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.OffloadOrganization{OrganizationID: orgA.ID}).AssertSucceeded()
 
 	ev, err := model.Query[models.TraceEvent]().WhereEq("trace_session_id", sess.ID).First(ctx)
 	if err != nil {

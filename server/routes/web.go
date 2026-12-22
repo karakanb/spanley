@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -24,6 +25,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", func(r *web.Request) *web.Response {
 		if models.CurrentUser(r) != nil {
 			return web.RedirectRoute("dashboard")
+		}
+		if hasOrg, err := model.Query[models.Organization]().Exists(r); err == nil && !hasOrg {
+			return web.RedirectRoute("register")
 		}
 		return web.RedirectRoute("login")
 	})
