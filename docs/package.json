@@ -16,6 +16,8 @@
     "astro": "7.5.2"
   },
   "overrides": {
-    "css-what": "^8.0.1"
+    "css-select": "^7.0.0",
+    "css-what": "^8.0.1",
+    "domutils": "^4.1.0"
   }
 }
