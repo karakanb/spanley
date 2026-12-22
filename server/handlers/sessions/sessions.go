@@ -31,8 +31,11 @@ type FilterQuery struct {
 	Agent     string `json:"agent"`
 	DeviceID  string `json:"device_id"`
 	UserID    string `json:"user_id"`
+	TeamID    string `json:"team_id"`
 	Project   string `json:"project"`
+	Branch    string `json:"branch"`
 	Model     string `json:"model"`
+	Tool      string `json:"tool"`
 	Storage   string `json:"storage"`
 	From      string `json:"from"`
 	To        string `json:"to"`
@@ -74,26 +77,6 @@ func applySort(q *model.Builder[models.TraceSession], filters FilterQuery) *mode
 		dir = "asc"
 	}
 	return q.OrderByRaw(fmt.Sprintf("%s %s nulls last", expr, dir)).OrderByDesc("id")
-}
-
-func splitList(v string) []string {
-	var out []string
-	for _, part := range strings.Split(v, ",") {
-		if p := strings.TrimSpace(part); p != "" && p != "all" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func splitIDs(v string) []int64 {
-	var out []int64
-	for _, part := range splitList(v) {
-		if id, err := strconv.ParseInt(part, 10, 64); err == nil && id > 0 {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 func Index(r *web.Request) *web.Response {
@@ -173,6 +156,11 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	teams, err := model.Query[models.Team]().WhereEq("organization_id", org.ID).OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	totalPages := (total + perPage - 1) / perPage
 	if totalPages < 1 {
 		totalPages = 1
@@ -190,6 +178,7 @@ func Index(r *web.Request) *web.Response {
 		"devices":  devices,
 		"members":  members,
 		"projects": projects,
+		"teams":    teams,
 		"models":   modelNames,
 	})
 }
@@ -371,7 +360,7 @@ func Export(r *web.Request) *web.Response {
 				return err
 			}
 			err := each(func(ev *models.TraceEvent) error {
-				return writeCSV(cw, []string{
+				return spanley.WriteCSV(cw, []string{
 					strconv.FormatInt(ev.Sequence, 10),
 					ev.EventType,
 					derefStr(ev.Role),
@@ -553,7 +542,7 @@ func writeSessionCSV(w *csv.Writer, s *models.TraceSession) error {
 	if s.Device != nil {
 		device = s.Device.Hostname
 	}
-	return writeCSV(w, []string{
+	return spanley.WriteCSV(w, []string{
 		strconv.FormatInt(s.ID, 10), s.AgentType, s.ExternalSessionID, derefStr(s.Title), derefStr(s.ProjectName),
 		derefStr(s.GitBranch), derefStr(s.ModelName), email, device, strconv.FormatInt(s.EventCount, 10),
 		strconv.FormatInt(s.TurnCount, 10), strconv.FormatInt(s.ToolCallCount, 10), strconv.FormatInt(s.InputTokens, 10),
@@ -563,16 +552,6 @@ func writeSessionCSV(w *csv.Writer, s *models.TraceSession) error {
 }
 
 // CSV quoting alone does not stop spreadsheet readers interpreting a prompt as a formula.
-func writeCSV(w *csv.Writer, fields []string) error {
-	for i, v := range fields {
-		trimmed := strings.TrimSpace(v)
-		if trimmed != "" && strings.IndexByte("=+-@", trimmed[0]) >= 0 {
-			fields[i] = "'" + v
-		}
-	}
-	return w.Write(fields)
-}
-
 func Destroy(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	org, member, err := spanley.ActiveOrganization(r, user)
@@ -615,24 +594,11 @@ func Destroy(r *web.Request) *web.Response {
 
 func buildFilteredSessionQuery(orgID int64, filters FilterQuery) *model.Builder[models.TraceSession] {
 	q := model.Query[models.TraceSession]().WhereEq("organization_id", orgID)
-	if v := splitList(filters.Agent); len(v) > 0 {
-		q = q.WhereIn("agent_type", v)
-	}
-	if v := splitIDs(filters.DeviceID); len(v) > 0 {
-		q = q.WhereIn("device_id", v)
-	}
-	if v := splitIDs(filters.UserID); len(v) > 0 {
-		q = q.WhereIn("user_id", v)
-	}
-	if v := splitList(filters.Project); len(v) > 0 {
-		q = q.WhereIn("project_name", v)
-	}
-	if v := splitList(filters.Model); len(v) > 0 {
-		q = q.WhereIn("model_name", v)
-	}
-	if v := splitList(filters.Storage); len(v) > 0 {
-		q = q.WhereIn("storage_driver", v)
-	}
+	where, args := spanley.SessionFilter{
+		Agent: filters.Agent, DeviceID: filters.DeviceID, UserID: filters.UserID, TeamID: filters.TeamID, Project: filters.Project,
+		Branch: filters.Branch, Model: filters.Model, Tool: filters.Tool, Storage: filters.Storage,
+	}.SessionConditions("trace_sessions")
+	q = q.WhereRaw(where, args...)
 	if from, err := time.Parse(time.DateOnly, strings.TrimSpace(filters.From)); err == nil {
 		q = q.WhereRaw("last_activity_at >= ?", from)
 	}

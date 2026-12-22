@@ -16,6 +16,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -69,6 +70,9 @@ export default function TeamIndex({
     const [inviteOpen, setInviteOpen] = React.useState(false);
     const [groupOpen, setGroupOpen] = React.useState(false);
     const [memberOpen, setMemberOpen] = React.useState(false);
+    const [managedTeamId, setManagedTeamId] = React.useState<number | null>(null);
+    const [savingUserId, setSavingUserId] = React.useState<number | null>(null);
+    const managedTeam = teams.find((t) => t.id === managedTeamId);
 
     const inviteForm = useForm({
         emails: '',
@@ -126,6 +130,17 @@ export default function TeamIndex({
     const inviteMember = (email: string) => {
         inviteForm.setData('emails', email);
         setInviteOpen(true);
+    };
+
+    const toggleTeamMember = (team: Team, userId: number, join: boolean) => {
+        const options = {
+            preserveState: true,
+            preserveScroll: true,
+            onStart: () => setSavingUserId(userId),
+            onFinish: () => setSavingUserId(null),
+        };
+        if (join) router.post(`/team/groups/${team.id}/members`, { user_id: userId }, options);
+        else router.delete(`/team/groups/${team.id}/members/${userId}`, options);
     };
 
     const submitGroup = (e: React.FormEvent) => {
@@ -460,7 +475,19 @@ export default function TeamIndex({
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
-                                                {t.members?.length ?? 0}
+                                                {canManage && !t.external_id ? (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        aria-label={`Manage members of ${t.name}`}
+                                                        onClick={() => setManagedTeamId(t.id)}
+                                                    >
+                                                        {t.members?.length ?? 0}
+                                                        <UserPlus />
+                                                    </Button>
+                                                ) : (
+                                                    (t.members?.length ?? 0)
+                                                )}
                                             </TableCell>
                                             {canManage && (
                                                 <TableCell className="text-right">
@@ -617,6 +644,48 @@ export default function TeamIndex({
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!managedTeam} onOpenChange={(open) => !open && setManagedTeamId(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{managedTeam?.name} members</DialogTitle>
+                        <DialogDescription>
+                            Analytics counts a member's usage towards the first team they joined, including past
+                            sessions that had no team.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul className="-mx-2 grid max-h-80 overflow-y-auto">
+                        {managedTeam &&
+                            members.map((m) => {
+                                const joined = !!managedTeam.members?.some((tm) => tm.user_id === m.user_id);
+                                return (
+                                    <li key={m.id}>
+                                        <label className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-accent">
+                                            <Checkbox
+                                                checked={joined}
+                                                disabled={savingUserId !== null}
+                                                onCheckedChange={(v) =>
+                                                    toggleTeamMember(managedTeam, m.user_id, v === true)
+                                                }
+                                            />
+                                            <span className="min-w-0 text-sm">
+                                                <span className="block truncate font-medium">{m.user?.name}</span>
+                                                <span className="block truncate text-xs text-muted-foreground">
+                                                    {m.user?.email}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </li>
+                                );
+                            })}
+                    </ul>
+                    <DialogFooter>
+                        <Button type="button" onClick={() => setManagedTeamId(null)}>
+                            Done
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 

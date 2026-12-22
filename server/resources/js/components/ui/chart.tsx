@@ -44,20 +44,28 @@ export function ChartTooltipContent({
     label,
     labelFormatter,
     valueFormatter = (v) => (typeof v === 'number' ? v.toLocaleString() : String(v)),
+    hideZero = false,
+    total,
 }: {
     active?: boolean;
     payload?: readonly TooltipEntry[];
     label?: string | number;
     labelFormatter?: (label: string) => React.ReactNode;
     valueFormatter?: (value: number | string, name: string) => React.ReactNode;
+    /** Leave out series with nothing at this point, for charts with many series. */
+    hideZero?: boolean;
+    /** Reads the point's total, shown under the series. */
+    total?: (point: Record<string, unknown>) => number;
 }) {
     if (!active || !payload || payload.length === 0) return null;
+    const items = hideZero ? payload.filter((item) => Number(item.value) !== 0) : payload;
+    const point = payload[0].payload;
     const title = label === undefined ? null : labelFormatter ? labelFormatter(String(label)) : String(label);
     return (
         <div className="min-w-36 rounded-lg border bg-popover px-2.5 py-2 text-xs shadow-xl">
             {title !== null && <div className="mb-1.5 font-medium text-foreground">{title}</div>}
             <div className="grid gap-1">
-                {payload.map((item, i) => {
+                {items.map((item, i) => {
                     const raw = Array.isArray(item.value) ? item.value[0] : item.value;
                     const name = String(item.name ?? item.dataKey ?? '');
                     const fill = (item.payload?.fill as string | undefined) ?? item.color;
@@ -72,6 +80,14 @@ export function ChartTooltipContent({
                     );
                 })}
             </div>
+            {total && point && (
+                <div className="mt-1.5 flex justify-between border-t pt-1.5 text-muted-foreground">
+                    Total
+                    <span className="pl-3 font-mono font-medium text-foreground tabular-nums">
+                        {valueFormatter(total(point), 'Total')}
+                    </span>
+                </div>
+            )}
         </div>
     );
 }

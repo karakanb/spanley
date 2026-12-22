@@ -120,7 +120,7 @@ export function formatCost(amount: number | string | null | undefined): string {
     const n = Number(amount ?? 0);
     if (!Number.isFinite(n)) return '$0.00';
     if (n < 0.01 && n > 0) return `$${n.toFixed(4)}`;
-    return `$${n.toFixed(2)}`;
+    return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function formatRelativeTime(iso: string | null | undefined): string {

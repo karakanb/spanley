@@ -41,11 +41,14 @@ export function DataTableDateRangeFilter({
     from,
     to,
     onChange,
+    presets = true,
 }: {
     title?: string;
     from: string;
     to: string;
     onChange: (range: { from: string; to: string }) => void;
+    /** Turn off where the page has its own shortcuts for common ranges. */
+    presets?: boolean;
 }) {
     const [open, setOpen] = React.useState(false);
     const [draft, setDraft] = React.useState({ from, to });
@@ -76,19 +79,23 @@ export function DataTableDateRangeFilter({
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72 p-0" align="start">
-                <div className="grid p-1">
-                    {PRESETS.map((p) => (
-                        <button
-                            key={p.label}
-                            type="button"
-                            onClick={() => applyPreset(p.days)}
-                            className="cursor-pointer rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
-                        >
-                            {p.label}
-                        </button>
-                    ))}
-                </div>
-                <Separator />
+                {presets && (
+                    <>
+                        <div className="grid p-1">
+                            {PRESETS.map((p) => (
+                                <button
+                                    key={p.label}
+                                    type="button"
+                                    onClick={() => applyPreset(p.days)}
+                                    className="cursor-pointer rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
+                        </div>
+                        <Separator />
+                    </>
+                )}
                 <form
                     className="grid gap-3 p-3"
                     onSubmit={(e) => {

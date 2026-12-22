@@ -21,7 +21,7 @@ export default defineConfig({
     customCss: ['./src/styles/spanley.css'],
     sidebar: [
       {label: 'Start here', items: [{slug: 'docs', label: 'Overview'}, 'docs/quickstart', 'docs/clients']},
-      {label: 'Enterprise', items: ['docs/enterprise', 'docs/kubernetes', 'docs/operations', 'docs/security']},
+      {label: 'Enterprise', items: ['docs/enterprise', 'docs/analytics', 'docs/kubernetes', 'docs/operations', 'docs/security']},
       {label: 'Project', items: ['docs/releases', 'docs/development']},
     ],
   })],
