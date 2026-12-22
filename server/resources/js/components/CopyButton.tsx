@@ -45,11 +45,11 @@ export function CopyButton({
 /** A single-line or multi-line command with a copy affordance. */
 export function CodeBlock({ code, className }: { code: string; className?: string }) {
     return (
-        <div className={cn('group relative rounded-md border bg-muted/30', className)}>
-            <pre className="overflow-x-auto px-3 py-2.5 pr-11 font-mono text-xs leading-relaxed text-foreground">
+        <div className={cn('group flex min-w-0 max-w-full items-start rounded-md border bg-muted/30', className)}>
+            <pre className="min-w-0 flex-1 overflow-x-auto py-2.5 pl-3 pr-1 font-mono text-xs leading-relaxed text-foreground">
                 <code>{code}</code>
             </pre>
-            <CopyButton value={code} className="absolute top-1.5 right-1.5 size-7" />
+            <CopyButton value={code} className="m-1.5 size-7 shrink-0" />
         </div>
     );
 }

@@ -93,11 +93,11 @@ function Step({
     children?: React.ReactNode;
 }) {
     return (
-        <li className="grid grid-cols-[1.5rem_1fr] gap-x-3">
+        <li className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3">
             <span className="flex size-6 items-center justify-center rounded-full border bg-muted/40 text-xs font-medium tabular-nums text-muted-foreground">
                 {n}
             </span>
-            <div className="grid min-w-0 gap-2 pt-0.5">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 pt-0.5">
                 <div>
                     <p className="text-sm font-medium">{title}</p>
                     {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
@@ -404,15 +404,15 @@ export default function DevicesIndex({
                     </Card>
                 </TabsContent>
 
-                <TabsContent value="rollout" className="grid gap-4">
-                    <div className="grid gap-4 lg:grid-cols-2">
+                <TabsContent value="rollout" className="grid grid-cols-[minmax(0,1fr)] gap-4">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
                         <Card>
                             <CardHeader>
                                 <CardTitle>Developer login</CardTitle>
                                 <CardDescription>Self-service setup for individual workstations</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <ol className="grid gap-5">
+                                <ol className="grid grid-cols-[minmax(0,1fr)] gap-5">
                                     <Step n={1} title="Sign in from the terminal">
                                         <CodeBlock code={singleCmdLogin} />
                                     </Step>
@@ -440,7 +440,7 @@ export default function DevicesIndex({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <ol className="grid gap-5">
+                                <ol className="grid grid-cols-[minmax(0,1fr)] gap-5">
                                     <Step
                                         n={1}
                                         title="Create an enrollment token"
@@ -853,7 +853,9 @@ export default function DevicesIndex({
                         <DialogTitle>Enrollment token created</DialogTitle>
                         <DialogDescription>Copy this token now. It will not be shown again.</DialogDescription>
                     </DialogHeader>
-                    {createdToken && <CodeBlock code={createdToken} className="break-all" />}
+                    {createdToken && (
+                        <CodeBlock code={createdToken} className="break-all [&_pre]:whitespace-pre-wrap" />
+                    )}
                     <p className="text-sm text-muted-foreground">
                         The rollout commands on this page now include this token.
                     </p>
