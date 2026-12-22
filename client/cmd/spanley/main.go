@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -23,9 +24,11 @@ import (
 	"github.com/karakanb/spanley/client/internal/config"
 	"github.com/karakanb/spanley/client/internal/daemon"
 	"github.com/karakanb/spanley/client/internal/service"
+	"github.com/karakanb/spanley/client/internal/update"
 )
 
-var Version = "0.1.0"
+// Version is set at release build time; "dev" builds never self-update.
+var Version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -51,9 +54,11 @@ func main() {
 	case "sources":
 		err = cmdSources(args)
 	case "install-service":
-		err = cmdInstallService()
+		err = cmdInstallService(args)
 	case "uninstall-service":
 		err = cmdUninstallService()
+	case "update":
+		err = cmdUpdate(args)
 	case "version", "-v", "--version":
 		fmt.Printf("spanley v%s (%s/%s)\n", Version, runtime.GOOS, runtime.GOARCH)
 	case "help", "-h", "--help":
@@ -76,11 +81,12 @@ func printUsage() {
 Usage:
   spanley login   --server <url> [--scopes ...]   Authenticate via single-command OAuth Device Flow
   spanley enroll  --server <url> --token-stdin    Enroll a managed workstation using an organization enrollment token via --token-stdin or SPANLEY_ENROLL_TOKEN
-  spanley daemon                                  Run background trace collection & remote-control daemon
+  spanley daemon  [--no-auto-update]              Run background trace collection & remote-control daemon
   spanley sync    [--agents ...] [--dry-run]      Run an immediate incremental sync pass
   spanley status                                  Show device credentials, org, and cursor status
   spanley sources [--json]                        List discovered local coding agent trace sources
-  spanley install-service                         Install macOS launchd / Linux systemd background service
+  spanley install-service [--no-auto-update]      Install macOS launchd / Linux systemd background service
+  spanley update  [--check]                       Install the latest signed release now
   spanley uninstall-service                       Remove installed background service
   spanley version                                 Print CLI version
 
@@ -251,6 +257,7 @@ func cmdDaemon(args []string) error {
 	cfgPath := fs.String("config", config.DefaultConfigPath(), "Config file path")
 	statePath := fs.String("state", config.DefaultStatePath(), "State file path")
 	logFile := fs.String("log-file", "", "Write logs to this file, rotated at 10 MB (default: stdout)")
+	noAutoUpdate := fs.Bool("no-auto-update", false, "Do not install newer signed releases automatically")
 	_ = fs.Parse(args)
 
 	cfg, err := config.Load(*cfgPath)
@@ -266,15 +273,68 @@ func cmdDaemon(args []string) error {
 	defer stop()
 
 	runner := daemon.New(Version, *cfgPath, *statePath, cfg, st)
+	var logW *daemon.RotatingLog
 	if *logFile != "" {
-		w, err := daemon.NewRotatingLog(*logFile, 10<<20, 3)
-		if err != nil {
+		if logW, err = daemon.NewRotatingLog(*logFile, 10<<20, 3); err != nil {
 			return err
 		}
-		defer w.Close()
-		runner.Logger.SetOutput(w)
+		runner.Logger.SetOutput(logW)
 	}
-	return runner.Run(ctx)
+	if !*noAutoUpdate {
+		if runner.Updater, err = newUpdater(); err != nil {
+			runner.Logger.Printf("automatic updates disabled: %v", err)
+		}
+	}
+	err = runner.Run(ctx)
+	if logW != nil {
+		logW.Close()
+	}
+	if errors.Is(err, daemon.ErrRestart) {
+		stop()
+		return update.Restart(runner.Updater.Executable)
+	}
+	return err
+}
+
+func newUpdater() (*update.Updater, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	return update.New(Version, filepath.Join(home, ".local", "share", "spanley", "sigstore"))
+}
+
+func cmdUpdate(args []string) error {
+	fs := flag.NewFlagSet("update", flag.ExitOnError)
+	check := fs.Bool("check", false, "Only report whether a newer release is available")
+	_ = fs.Parse(args)
+
+	u, err := newUpdater()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	latest, err := u.Latest(ctx)
+	if err != nil {
+		return err
+	}
+	if !update.Newer(latest, Version) {
+		fmt.Printf("✓ spanley v%s is up to date (latest release: v%s)\n", Version, latest)
+		return nil
+	}
+	if *check {
+		fmt.Printf("v%s is available (running v%s). Run `spanley update` to install it.\n", latest, Version)
+		return nil
+	}
+	if err := u.Apply(ctx, latest); err != nil {
+		return err
+	}
+	fmt.Printf("✓ Updated %s to v%s\n", u.Executable, latest)
+	if service.Restart(u.Executable) {
+		fmt.Println("  Restarted the background service.")
+	}
+	return nil
 }
 
 // loadState loads the cursor state; a corrupt file is moved aside with a warning and syncing starts over
@@ -434,12 +494,21 @@ func cmdSources(args []string) error {
 	return nil
 }
 
-func cmdInstallService() error {
-	path, err := service.Install()
+func cmdInstallService(args []string) error {
+	fs := flag.NewFlagSet("install-service", flag.ExitOnError)
+	noAutoUpdate := fs.Bool("no-auto-update", false, "Keep this version instead of installing newer signed releases automatically")
+	_ = fs.Parse(args)
+
+	path, err := service.Install(service.Options{AutoUpdate: !*noAutoUpdate})
 	if err != nil {
 		return err
 	}
 	fmt.Printf("✓ Installed and started Spanley background service at %s\n", path)
+	if *noAutoUpdate {
+		fmt.Println("  Automatic updates are off; run `spanley update` to upgrade.")
+	} else {
+		fmt.Println("  Automatic updates are on; pass --no-auto-update to turn them off.")
+	}
 	return nil
 }
 

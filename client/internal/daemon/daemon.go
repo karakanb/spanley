@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"os"
 	"runtime"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/karakanb/spanley/client/internal/collectors"
 	"github.com/karakanb/spanley/client/internal/config"
 	"github.com/karakanb/spanley/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/update"
 )
 
 type Runner struct {
@@ -24,7 +26,17 @@ type Runner struct {
 	State      *config.State
 	Client     *api.Client
 	Logger     *log.Logger
+	// Updater replaces the binary with newer signed releases; nil disables self-update.
+	Updater *update.Updater
 }
+
+// ErrRestart is returned by Run after the binary was replaced, so the caller can start the new version.
+var ErrRestart = errors.New("binary updated, restarting")
+
+const (
+	updateEvery      = 6 * time.Hour
+	updateRetryAfter = time.Hour
+)
 
 func New(version, cfgPath, statePath string, cfg *config.Config, st *config.State) *Runner {
 	r := &Runner{
@@ -72,6 +84,14 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer syncTicker.Stop()
 	defer hbTicker.Stop()
 
+	// The first check waits a few minutes so a fleet restarting together does not hit GitHub at once.
+	var updateC <-chan time.Time
+	updateTimer := time.NewTimer(jitter(2*time.Minute, 10*time.Minute))
+	defer updateTimer.Stop()
+	if r.Updater != nil {
+		updateC = updateTimer.C
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -91,8 +111,47 @@ func (r *Runner) Run(ctx context.Context) error {
 
 		case <-syncTicker.C:
 			r.scheduledSync(ctx)
+
+		case <-updateC:
+			next, err := r.checkForUpdate(ctx)
+			if err != nil {
+				return err
+			}
+			if next == 0 {
+				updateC = nil
+			} else {
+				updateTimer.Reset(next)
+			}
 		}
 	}
+}
+
+// checkForUpdate installs a newer release if there is one. It returns ErrRestart once the binary was
+// replaced, otherwise when to check again (0 to stop checking).
+func (r *Runner) checkForUpdate(ctx context.Context) (time.Duration, error) {
+	latest, err := r.Updater.Latest(ctx)
+	if err != nil {
+		r.Logger.Printf("update check failed: %v", err)
+		return jitter(updateRetryAfter, updateRetryAfter+15*time.Minute), nil
+	}
+	if !update.Newer(latest, r.Version) {
+		return jitter(updateEvery, updateEvery+30*time.Minute), nil
+	}
+	r.Logger.Printf("updating spanley v%s to v%s", r.Version, latest)
+	if err := r.Updater.Apply(ctx, latest); err != nil {
+		if errors.Is(err, update.ErrNotWritable) {
+			r.Logger.Printf("automatic updates disabled: %v; update it the way it was installed", err)
+			return 0, nil
+		}
+		r.Logger.Printf("update to v%s failed: %v", latest, err)
+		return jitter(updateEvery, updateEvery+30*time.Minute), nil
+	}
+	r.Logger.Printf("installed v%s, restarting", latest)
+	return 0, ErrRestart
+}
+
+func jitter(lo, hi time.Duration) time.Duration {
+	return lo + rand.N(hi-lo)
 }
 
 // Upload budget per HTTP batch.

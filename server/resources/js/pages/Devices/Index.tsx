@@ -462,7 +462,7 @@ export default function DevicesIndex({
                                     <Step
                                         n={3}
                                         title="Install the background service"
-                                        description="Registers the launchd or systemd daemon."
+                                        description="Registers the launchd or systemd daemon. It installs new signed releases automatically; add --no-auto-update to turn that off."
                                     >
                                         <CodeBlock code="spanley install-service" />
                                     </Step>

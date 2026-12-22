@@ -11,7 +11,21 @@ import (
 	"strings"
 )
 
-func Install() (string, error) {
+type Options struct {
+	// AutoUpdate lets the daemon replace its binary with newer signed releases.
+	AutoUpdate bool
+}
+
+// daemonArgs are the arguments after the binary path, shared by launchd and systemd.
+func daemonArgs(logFile string, opts Options) []string {
+	args := []string{"daemon", "--log-file", logFile}
+	if !opts.AutoUpdate {
+		args = append(args, "--no-auto-update")
+	}
+	return args
+}
+
+func Install(opts Options) (string, error) {
 	binPath, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -36,33 +50,7 @@ func Install() (string, error) {
 			return "", err
 		}
 		plistPath := filepath.Join(plistDir, "dev.spanley.daemon.plist")
-		binPath, logDir = html.EscapeString(binPath), html.EscapeString(logDir)
-		plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>dev.spanley.daemon</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>%s</string>
-        <string>daemon</string>
-        <string>--log-file</string>
-        <string>%s</string>
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    <string>%s</string>
-    <key>StandardErrorPath</key>
-    <string>%s</string>
-</dict>
-</plist>
-`, binPath, filepath.Join(logDir, "daemon.log"), filepath.Join(logDir, "daemon.out.log"), filepath.Join(logDir, "daemon.err.log"))
-
-		if err := os.WriteFile(plistPath, []byte(plist), 0o644); err != nil {
+		if err := os.WriteFile(plistPath, []byte(launchdPlist(binPath, logDir, opts)), 0o644); err != nil {
 			return "", err
 		}
 		domain := fmt.Sprintf("gui/%d", os.Getuid())
@@ -78,22 +66,7 @@ func Install() (string, error) {
 			return "", err
 		}
 		unitPath := filepath.Join(unitDir, "spanley.service")
-		quote := func(path string) string {
-			return strconv.Quote(strings.NewReplacer("%", "%%", "$", "$$").Replace(path))
-		}
-		unit := fmt.Sprintf(`[Unit]
-Description=Spanley Coding Agent Trace Collector Daemon
-After=network-online.target
-
-[Service]
-ExecStart=%s daemon --log-file %s
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-`, quote(binPath), quote(filepath.Join(logDir, "daemon.log")))
-		if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil {
+		if err := os.WriteFile(unitPath, []byte(systemdUnit(binPath, logDir, opts)), 0o644); err != nil {
 			return "", err
 		}
 		for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "spanley.service"}, {"--user", "restart", "spanley.service"}} {
@@ -106,6 +79,83 @@ WantedBy=default.target
 	default:
 		return "", fmt.Errorf("automatic service installation is supported on macOS and Linux; run `spanley daemon` under your service manager on %s", runtime.GOOS)
 	}
+}
+
+func launchdPlist(binPath, logDir string, opts Options) string {
+	var args strings.Builder
+	for _, a := range append([]string{binPath}, daemonArgs(filepath.Join(logDir, "daemon.log"), opts)...) {
+		fmt.Fprintf(&args, "        <string>%s</string>\n", html.EscapeString(a))
+	}
+	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.spanley.daemon</string>
+    <key>ProgramArguments</key>
+    <array>
+%s    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>%s</string>
+    <key>StandardErrorPath</key>
+    <string>%s</string>
+</dict>
+</plist>
+`, args.String(), html.EscapeString(filepath.Join(logDir, "daemon.out.log")), html.EscapeString(filepath.Join(logDir, "daemon.err.log")))
+}
+
+func systemdQuote(s string) string {
+	return strconv.Quote(strings.NewReplacer("%", "%%", "$", "$$").Replace(s))
+}
+
+func systemdUnit(binPath, logDir string, opts Options) string {
+	cmd := []string{systemdQuote(binPath)}
+	for _, a := range daemonArgs(filepath.Join(logDir, "daemon.log"), opts) {
+		cmd = append(cmd, systemdQuote(a))
+	}
+	return fmt.Sprintf(`[Unit]
+Description=Spanley Coding Agent Trace Collector Daemon
+After=network-online.target
+
+[Service]
+ExecStart=%s
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+`, strings.Join(cmd, " "))
+}
+
+// Restart restarts the installed background service if it runs binPath, so it picks up a new binary. It
+// reports whether a service was restarted.
+func Restart(binPath string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		def, err := os.ReadFile(filepath.Join(home, "Library", "LaunchAgents", "dev.spanley.daemon.plist"))
+		if err != nil || !strings.Contains(string(def), "<string>"+html.EscapeString(binPath)+"</string>") {
+			return false
+		}
+		return exec.Command("launchctl", "kickstart", "-k", fmt.Sprintf("gui/%d/dev.spanley.daemon", os.Getuid())).Run() == nil
+	case "linux":
+		def, err := os.ReadFile(filepath.Join(home, ".config", "systemd", "user", "spanley.service"))
+		if err != nil || !strings.Contains(string(def), "ExecStart="+systemdQuote(binPath)+" ") {
+			return false
+		}
+		if exec.Command("systemctl", "--user", "is-active", "--quiet", "spanley.service").Run() != nil {
+			return false
+		}
+		return exec.Command("systemctl", "--user", "restart", "spanley.service").Run() == nil
+	}
+	return false
 }
 
 func Uninstall() error {

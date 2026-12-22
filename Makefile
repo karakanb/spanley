@@ -1,7 +1,7 @@
 .PHONY: help dev server-build client-build build migrate seed test lint release-client clean docs-build docs-dev chart-test smoke
 
 SHELL := /bin/bash
-VERSION ?= 0.1.0
+VERSION ?= dev
 
 help:
 	@echo "Spanley Monorepo Commands:"

@@ -75,6 +75,31 @@ spanley daemon --log-file C:\Users\alice\spanley.log
 
 `--log-file` rotates automatically at 10 MB and keeps 3 files.
 
+## Automatic updates
+
+The daemon keeps itself up to date. A few minutes after it starts, and then about every 6 hours, it checks GitHub for the latest published release (pre-releases are ignored). When a newer version is out, it:
+
+1. Downloads the binary for your platform and its `.sigstore.json` bundle.
+2. Verifies the keyless Cosign signature: the certificate must come from this repository's `release.yml` workflow running for that exact tag. This is the same check `install.sh` runs with `cosign verify-blob`.
+3. Runs the new binary once to confirm it starts and reports the expected version.
+4. Swaps it in place of the old binary and restarts onto it.
+
+If any step fails, the old binary stays and the daemon tries again later. Each step is logged to the daemon log.
+
+To turn automatic updates off, install the service with `--no-auto-update`:
+
+```bash
+spanley install-service --no-auto-update
+```
+
+The flag is written into the LaunchAgent or systemd unit, so it survives restarts. Run `spanley install-service` again without it to turn updates back on. If you run the daemon yourself, pass `spanley daemon --no-auto-update`.
+
+You can also update by hand. `spanley update --check` reports whether a newer release exists, and `spanley update` installs it and restarts the background service.
+
+Automatic updates need a binary the daemon's user can replace, such as one installed by `install.sh` into `~/.local/bin`. Binaries installed by MDM (`/usr/local/bin/spanley`, owned by `root`) are left alone: the daemon logs that updates are disabled, and you roll out new versions through your MDM instead. Builds from source report version `dev` and never update themselves. Self-update isn't available on Windows.
+
+The daemon needs outbound HTTPS to `github.com`, `release-assets.githubusercontent.com` and Sigstore's `tuf-repo-cdn.sigstore.dev`. It caches Sigstore's trusted root in `~/.local/share/spanley/sigstore`.
+
 ## Where Spanley looks for logs
 
 | Agent | Default paths | Format |
