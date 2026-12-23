@@ -15,6 +15,8 @@ import (
 type Options struct {
 	// AutoUpdate lets the daemon replace its binary with newer signed releases.
 	AutoUpdate bool
+	// NoTelemetry turns off the daemon's anonymous liveness pings.
+	NoTelemetry bool
 }
 
 // daemonArgs are the arguments after the binary path, shared by launchd and systemd.
@@ -22,6 +24,9 @@ func daemonArgs(logFile string, opts Options) []string {
 	args := []string{"daemon", "--log-file", logFile}
 	if !opts.AutoUpdate {
 		args = append(args, "--no-auto-update")
+	}
+	if opts.NoTelemetry {
+		args = append(args, "--no-telemetry")
 	}
 	return args
 }

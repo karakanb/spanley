@@ -21,6 +21,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/spanley"
+	"app/telemetry"
 )
 
 func Health(r *web.Request) *web.Response {
@@ -405,6 +406,9 @@ func ingest(r *web.Request, large bool) *web.Response {
 	result, err := spanley.IngestBatch(r, svc.TraceStore, svc.Pricing, org, dev, req)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if result.EventsInserted > 0 {
+		telemetry.TrackHourly("traces.ingested")
 	}
 
 	return web.JSON(map[string]any{

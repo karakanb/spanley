@@ -9,7 +9,7 @@ for target in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64 windows-amd64; d
   asset="spanley-$version-$target"
   if [[ $target == windows-* ]]; then asset+=.exe; fi
   (cd client && CGO_ENABLED=0 GOOS="${target%-*}" GOARCH="${target#*-}" \
-    go build -trimpath -buildvcs=false -ldflags="-s -w -X main.Version=$version" -o "$out/$asset" ./cmd/spanley)
+    go build -trimpath -buildvcs=false -ldflags="-s -w -X main.Version=$version -X github.com/karakanb/spanley/client/internal/telemetry.Key=${SPANLEY_TELEMETRY_KEY:-}" -o "$out/$asset" ./cmd/spanley)
 done
 helm package charts/spanley -d "$out" --version "$version" --app-version "$version"
 helm template verify "$out/spanley-$version.tgz" > "$out/rendered.yaml"

@@ -15,7 +15,10 @@ RUN mkdir -p /empty/app/private /empty/framework /empty/logs && go mod download 
 COPY server/ ./
 COPY --from=frontend /src/public/build ./public/build
 ARG TARGETOS TARGETARCH
-RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /spanley-server .
+# Only official images are built with the telemetry key; without it the server sends nothing.
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=secret,id=telemetry_key \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X app/telemetry.Key=$(cat /run/secrets/telemetry_key 2>/dev/null || true)" -o /spanley-server .
 
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 LABEL org.opencontainers.image.source="https://github.com/karakanb/spanley" org.opencontainers.image.licenses="Apache-2.0"

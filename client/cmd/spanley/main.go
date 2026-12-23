@@ -24,6 +24,7 @@ import (
 	"github.com/karakanb/spanley/client/internal/config"
 	"github.com/karakanb/spanley/client/internal/daemon"
 	"github.com/karakanb/spanley/client/internal/service"
+	"github.com/karakanb/spanley/client/internal/telemetry"
 	"github.com/karakanb/spanley/client/internal/update"
 )
 
@@ -81,11 +82,13 @@ func printUsage() {
 Usage:
   spanley login   --server <url> [--scopes ...]   Authenticate via single-command OAuth Device Flow
   spanley enroll  --server <url> --token-stdin    Enroll a managed workstation using an organization enrollment token via --token-stdin or SPANLEY_ENROLL_TOKEN
-  spanley daemon  [--no-auto-update]              Run background trace collection & remote-control daemon
+  spanley daemon  [--no-auto-update] [--no-telemetry]
+                                                  Run background trace collection & remote-control daemon
   spanley sync    [--agents ...] [--dry-run]      Run an immediate incremental sync pass
   spanley status                                  Show device credentials, org, and cursor status
   spanley sources [--json]                        List discovered local coding agent trace sources
-  spanley install-service [--no-auto-update]      Install macOS launchd / Linux systemd background service
+  spanley install-service [--no-auto-update] [--no-telemetry]
+                                                  Install macOS launchd / Linux systemd background service
   spanley update  [--check]                       Install the latest signed release now
   spanley uninstall-service                       Remove installed background service
   spanley version                                 Print CLI version
@@ -258,6 +261,7 @@ func cmdDaemon(args []string) error {
 	statePath := fs.String("state", config.DefaultStatePath(), "State file path")
 	logFile := fs.String("log-file", "", "Write logs to this file, rotated at 10 MB (default: stdout)")
 	noAutoUpdate := fs.Bool("no-auto-update", false, "Do not install newer signed releases automatically")
+	noTelemetry := fs.Bool("no-telemetry", false, "Do not send anonymous liveness pings")
 	_ = fs.Parse(args)
 
 	cfg, err := config.Load(*cfgPath)
@@ -283,6 +287,11 @@ func cmdDaemon(args []string) error {
 	if !*noAutoUpdate {
 		if runner.Updater, err = newUpdater(); err != nil {
 			runner.Logger.Printf("automatic updates disabled: %v", err)
+		}
+	}
+	if !*noTelemetry {
+		if runner.Telemetry, err = telemetry.New(filepath.Dir(*statePath)); err != nil {
+			runner.Logger.Printf("telemetry disabled: %v", err)
 		}
 	}
 	err = runner.Run(ctx)
@@ -497,9 +506,10 @@ func cmdSources(args []string) error {
 func cmdInstallService(args []string) error {
 	fs := flag.NewFlagSet("install-service", flag.ExitOnError)
 	noAutoUpdate := fs.Bool("no-auto-update", false, "Keep this version instead of installing newer signed releases automatically")
+	noTelemetry := fs.Bool("no-telemetry", false, "Do not send anonymous liveness pings")
 	_ = fs.Parse(args)
 
-	path, err := service.Install(service.Options{AutoUpdate: !*noAutoUpdate})
+	path, err := service.Install(service.Options{AutoUpdate: !*noAutoUpdate, NoTelemetry: *noTelemetry})
 	if err != nil {
 		return err
 	}
