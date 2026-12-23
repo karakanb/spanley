@@ -102,6 +102,10 @@ Automatic updates need a binary the daemon's user can replace, such as one insta
 
 The daemon needs outbound HTTPS to `github.com`, `release-assets.githubusercontent.com` and Sigstore's `tuf-repo-cdn.sigstore.dev`. It caches Sigstore's trusted root in `~/.local/share/spanley/sigstore`.
 
+## Telemetry
+
+Official releases send an anonymous liveness ping to `events.getbruin.com` at most every 3 hours, containing only the operating system and a hashed machine ID. Turn it off with `spanley install-service --no-telemetry`. When you run `install-service` again, pass every flag you want to keep. See [Anonymous telemetry](/docs/security/#anonymous-telemetry).
+
 ## Where Spanley looks for logs
 
 | Agent | Default paths | Format |

@@ -15,6 +15,7 @@ import (
 	"github.com/karakanb/spanley/client/internal/collectors"
 	"github.com/karakanb/spanley/client/internal/config"
 	"github.com/karakanb/spanley/client/internal/redact"
+	"github.com/karakanb/spanley/client/internal/telemetry"
 	"github.com/karakanb/spanley/client/internal/update"
 )
 
@@ -28,6 +29,8 @@ type Runner struct {
 	Logger     *log.Logger
 	// Updater replaces the binary with newer signed releases; nil disables self-update.
 	Updater *update.Updater
+	// Telemetry sends an anonymous liveness ping every few hours; nil disables it.
+	Telemetry *telemetry.Pinger
 }
 
 // ErrRestart is returned by Run after the binary was replaced, so the caller can start the new version.
@@ -102,6 +105,7 @@ func (r *Runner) Run(ctx context.Context) error {
 				return err
 			}
 			r.heartbeatAndHandleCommands(ctx)
+			r.Telemetry.Tick(ctx, time.Now())
 			nextInterval := time.Duration(max(r.Config.RemoteConfig.SyncIntervalSeconds, 5)) * time.Second
 			if nextInterval != interval {
 				interval = nextInterval

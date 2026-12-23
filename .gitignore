@@ -26,6 +26,7 @@ node_modules/
 vendor/
 
 # Environment & secrets
+.context/
 .env
 .env.*
 !.env.example

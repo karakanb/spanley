@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/spanley"
+	"app/telemetry"
 )
 
 type Services struct {
@@ -52,11 +53,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		}
 	}
 	environment := env.String("APP_ENV", "production")
+	production := environment != "local" && environment != "testing"
+	telemetry.Configure(env, production)
 	mailer := env.String("MAIL_MAILER", "log")
 	store := spanley.NewTraceStore(s3Disk, s3Bucket != "")
-	store.AllowLocalFallback = environment == "local" || environment == "testing"
+	store.AllowLocalFallback = !production
 	return Services{
-		Production:            environment != "local" && environment != "testing",
+		Production:            production,
 		MailConfigured:        mailer != "log" && (mailer != "resend" || env.String("RESEND_API_KEY", "") != ""),
 		BootstrapToken:        env.String("SPANLEY_BOOTSTRAP_TOKEN", ""),
 		VerifiedDomains:       domains,

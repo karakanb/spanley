@@ -36,6 +36,24 @@ A few important behaviors:
 - The CLI requires HTTPS for all non-loopback servers and rejects HTTP redirects. In production, set `APP_URL` to your `https://` origin and `SESSION_SECURE_COOKIE=true`.
 - Official container images and Helm charts run as non-root user `10001` with a read-only root filesystem, `no-new-privileges`, dropped Linux capabilities, and disabled Kubernetes service account token automounting.
 
+## Anonymous telemetry
+
+Official releases send a few anonymous events to `events.getbruin.com` so we can see how many installs are active and which features are used. Builds from source send nothing.
+
+| Sent by | When | Contents |
+| --- | --- | --- |
+| Daemon | At most every 3 hours while running | `daemon.alive`, operating system, hashed machine ID |
+| Server | Every hour | `server.alive`, operating system, hashed server ID |
+| Server | When an audited action happens, such as `device.enrolled` or `session.exported`, and at most hourly for trace ingestion | The action's name, operating system, hashed server ID |
+
+Events never include traces, prompts, names, email addresses, hostnames, or organization, user, device, or session IDs. The machine and server IDs are one-way hashes (HMAC-SHA256) of the operating system's machine ID and of `APP_KEY`; the originals are never sent. As with any HTTPS request, the receiving service can see the sender's IP address.
+
+To turn telemetry off:
+
+- **Server**: set `SPANLEY_TELEMETRY=false` in the environment of `server`, `worker`, and `scheduler`.
+- **Daemon**: run `spanley install-service --no-telemetry`, or pass `--no-telemetry` to `spanley daemon`. Background services don't see variables from your shell, so use the flag for them.
+- **Both** also honor `DO_NOT_TRACK=1`, and the daemon honors `SPANLEY_TELEMETRY=false`.
+
 ## Managing secrets
 
 Generate random secrets with `openssl` and keep them in a secret manager or Kubernetes Secret — never commit `.env` files, `APP_KEY`, DB passwords, OAuth secrets, mail keys, or S3 credentials:

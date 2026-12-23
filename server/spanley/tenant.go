@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/telemetry"
 )
 
 var ErrNoOrganization = errors.New("user does not belong to any organization")
@@ -200,4 +201,5 @@ func RecordAudit(
 		IPAddress:      ipPtr,
 	}
 	_ = model.Create(ctx, &entry)
+	telemetry.Track(action)
 }
