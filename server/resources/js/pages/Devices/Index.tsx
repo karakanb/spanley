@@ -314,6 +314,7 @@ export default function DevicesIndex({
                                         <TableHead>User</TableHead>
                                         <TableHead>Scopes</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead>Version</TableHead>
                                         <TableHead className="text-right">Sessions</TableHead>
                                         <TableHead className="text-right">Last seen</TableHead>
                                         {canManage && (
@@ -341,7 +342,7 @@ export default function DevicesIndex({
                                                         <span className="truncate font-medium">{d.name}</span>
                                                     </div>
                                                     <div className="truncate pl-3.5 font-mono text-xs text-muted-foreground">
-                                                        {d.hostname} · {d.os}/{d.arch} · v{d.daemon_version}
+                                                        {d.hostname} · {d.os}/{d.arch}
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
@@ -365,6 +366,9 @@ export default function DevicesIndex({
                                                     <Badge variant={deviceStatusVariant[d.status]}>
                                                         {deviceStatusLabel[d.status]}
                                                     </Badge>
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs tabular-nums">
+                                                    v{d.daemon_version}
                                                 </TableCell>
                                                 <TableCell className="text-right">
                                                     <div className="tabular-nums">{formatNumber(d.total_sessions)}</div>
