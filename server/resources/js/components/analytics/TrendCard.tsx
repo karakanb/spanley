@@ -1,5 +1,17 @@
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+    Bar,
+    BarChart,
+    type BarShapeProps,
+    CartesianGrid,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
 import { CompactSelect, dimensionOptions } from '@/components/analytics/controls';
+import { StackedBar } from '@/components/analytics/StackedBar';
 import { EmptyState } from '@/components/EmptyState';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { axisProps, ChartContainer, chartTheme, ChartTooltipContent } from '@/components/ui/chart';
@@ -110,14 +122,21 @@ export function TrendCard({
                                 {trend.additive ? (
                                     <BarChart data={trend.points} margin={margin}>
                                         {frame}
-                                        {series.map((s) => (
+                                        {series.map((s, i) => (
                                             <Bar
                                                 key={s.key}
                                                 dataKey={s.read}
                                                 name={s.name}
                                                 stackId="trend"
                                                 fill={s.color}
-                                                maxBarSize={40}
+                                                maxBarSize={24}
+                                                shape={(props: BarShapeProps) => (
+                                                    <StackedBar
+                                                        {...props}
+                                                        series={i}
+                                                        read={series.map((o) => o.read)}
+                                                    />
+                                                )}
                                                 isAnimationActive={false}
                                             />
                                         ))}

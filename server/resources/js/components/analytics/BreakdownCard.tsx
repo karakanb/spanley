@@ -18,7 +18,7 @@ import {
     groupLabel,
     toParams,
 } from '@/lib/analytics';
-import { cn, formatCost, formatNumber } from '@/lib/utils';
+import { cn, formatCost, formatNumber, getAgentMeta, SERIES_COLORS } from '@/lib/utils';
 
 interface Column {
     sort: string;
@@ -184,8 +184,14 @@ export function BreakdownCard({
                                         <div className="flex items-center gap-2">
                                             <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
                                                 <div
-                                                    className="h-full rounded-full bg-chart-1"
-                                                    style={{ width: `${share * 100}%` }}
+                                                    className="h-full rounded-full"
+                                                    style={{
+                                                        width: `${share * 100}%`,
+                                                        backgroundColor:
+                                                            by === 'agent'
+                                                                ? getAgentMeta(row.key).color
+                                                                : SERIES_COLORS[0],
+                                                    }}
                                                 />
                                             </div>
                                             <span className="text-xs text-muted-foreground tabular-nums">

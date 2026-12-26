@@ -33,10 +33,10 @@ export const AGENT_META: Record<string, AgentMeta> = {
         id: 'antigravity',
         label: 'Antigravity',
         shortLabel: 'Antigravity',
-        color: 'var(--chart-1)',
+        color: 'var(--chart-3)',
         logo: antigravityLogo,
     },
-    codex: { id: 'codex', label: 'Codex', shortLabel: 'Codex', color: 'var(--chart-3)', logo: codexLogo },
+    codex: { id: 'codex', label: 'Codex', shortLabel: 'Codex', color: 'var(--chart-1)', logo: codexLogo },
     opencode: {
         id: 'opencode',
         label: 'OpenCode',

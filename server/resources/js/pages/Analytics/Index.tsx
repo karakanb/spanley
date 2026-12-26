@@ -1,10 +1,11 @@
 import { Deferred, Link, router } from '@inertiajs/react';
 import { Coins, Cpu, Database, HardDrive, Terminal, Users, Wrench, X, Zap } from 'lucide-react';
 import * as React from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, type BarShapeProps, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AgentLogo } from '@/components/AgentBadge';
 import { BreakdownCard } from '@/components/analytics/BreakdownCard';
 import { MatrixCard } from '@/components/analytics/MatrixCard';
+import { StackedBar } from '@/components/analytics/StackedBar';
 import { StartsCard } from '@/components/analytics/StartsCard';
 import { TrendCard } from '@/components/analytics/TrendCard';
 import { DataTableDateRangeFilter } from '@/components/data-table/date-range-filter';
@@ -96,6 +97,8 @@ const TOKEN_SERIES = [
     { key: 'cache_read_tokens', label: 'Cache read', color: SERIES_COLORS[2] },
     { key: 'cache_write_tokens', label: 'Cache write', color: SERIES_COLORS[3] },
 ] as const;
+
+const TOKEN_READ = TOKEN_SERIES.map((s) => (p: Record<(typeof s)['key'], number>) => p[s.key]);
 
 const RANGES = [7, 30, 90];
 
@@ -360,14 +363,17 @@ export default function AnalyticsIndex({
                                                             />
                                                         }
                                                     />
-                                                    {TOKEN_SERIES.map((s) => (
+                                                    {TOKEN_SERIES.map((s, i) => (
                                                         <Bar
                                                             key={s.key}
                                                             dataKey={s.key}
                                                             name={s.label}
                                                             stackId="tokens"
                                                             fill={s.color}
-                                                            maxBarSize={32}
+                                                            maxBarSize={24}
+                                                            shape={(props: BarShapeProps) => (
+                                                                <StackedBar {...props} series={i} read={TOKEN_READ} />
+                                                            )}
                                                             isAnimationActive={false}
                                                         />
                                                     ))}
