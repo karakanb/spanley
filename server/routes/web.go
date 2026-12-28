@@ -6,10 +6,12 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/account"
 	"app/handlers/analytics"
 	authhandler "app/handlers/auth"
 	"app/handlers/dashboard"
@@ -41,6 +43,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", authhandler.ShowLogin).Name("login")
 		route.Post("/login", authhandler.Login)
+		route.Get("/two-factor-challenge", authhandler.ShowTwoFactorChallenge).Name("two-factor.challenge")
+		route.Post("/two-factor-challenge", authhandler.TwoFactorChallenge)
 		route.Get("/register", authhandler.ShowRegister).Name("register")
 		route.Post("/register", authhandler.Register)
 		route.Get("/auth/{provider}/redirect", authhandler.SocialRedirect)
@@ -50,6 +54,23 @@ func Web(route *routing.Router, cfg *config.Config) {
 	// Authenticated application routes.
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", authhandler.Logout).Name("logout")
+
+		route.Get("/confirm-password", account.ShowConfirmPassword).Name("password.confirm")
+		route.Post("/confirm-password", account.ConfirmPassword).Middleware(middleware.ThrottlePerMinute(10))
+
+		// The signed-in person's own account
+		route.Get("/account", account.Show).Name("account.show")
+		route.Put("/account/password", account.UpdatePassword).Middleware(middleware.ThrottlePerMinute(10)).Name("account.password")
+		route.Post("/account/other-devices/sign-out", account.SignOutOtherDevices).Middleware(middleware.ThrottlePerMinute(10)).Name("account.other-devices")
+		route.Post("/account/tokens", account.CreateToken).Name("account.tokens.store")
+		route.Delete("/account/tokens/{token}", account.RevokeToken).Name("account.tokens.destroy")
+		route.Middleware(auth.RequirePassword{}).Group(func(route *routing.Router) {
+			route.Get("/account/two-factor", account.ShowTwoFactor).Name("account.two-factor")
+			route.Post("/account/two-factor", account.EnableTwoFactor)
+			route.Post("/account/two-factor/confirm", account.ConfirmTwoFactor)
+			route.Post("/account/two-factor/recovery-codes", account.RegenerateRecoveryCodes)
+			route.Delete("/account/two-factor", account.DisableTwoFactor)
+		})
 
 		route.Get("/dashboard", dashboard.Index).Name("dashboard")
 
@@ -61,6 +82,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/sessions/{session}/events", sessionevents.Index).Name("sessions.events.index")
 		route.Get("/sessions/{session}/events/{event}", sessionevents.Show).Name("sessions.events.show")
 		route.Delete("/sessions/{session}", sessions.Destroy).Name("sessions.destroy")
+		route.Post("/sessions/{session}/summary", sessions.Summarize).Timeout(2 * time.Minute).Name("sessions.summary")
 
 		// Analytics
 		route.Get("/analytics", analytics.Index).Name("analytics.index")
@@ -93,6 +115,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings", settings.Index).Name("settings.index")
 		route.Patch("/settings/general", settings.UpdateGeneral).Name("settings.general")
 		route.Patch("/settings/storage", settings.UpdateStorage).Name("settings.storage")
+		route.Put("/settings/summaries", settings.UpdateSummaries).Timeout(time.Minute).Name("settings.summaries")
 		route.Post("/settings/storage/migrate-s3", settings.MigrateToS3).Name("settings.storage.migrate")
 		route.Post("/settings/google-workspace", settings.SaveGoogleWorkspace).Name("settings.google.save")
 		route.Post("/settings/google-workspace/sync", settings.SyncGoogleWorkspace).Timeout(5 * time.Minute).Name("settings.google.sync")

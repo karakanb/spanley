@@ -5,7 +5,7 @@ description: What Spanley collects, who can read it, what leaves your infrastruc
 
 import Diagram from '../../../components/Diagram.astro';
 
-The short version: sessions can contain anything an agent saw, they go only to your server, and everyone in the workspace can read them.
+The short version: sessions can contain anything an agent saw, they go only to your server unless you turn on AI summaries, and everyone in the workspace can read them.
 
 <Diagram name="trust" />
 
@@ -34,6 +34,19 @@ A few important behaviors:
 - **Browser approval vs. MDM**: Devices linked to a user via browser approval at `/device` are automatically revoked (HTTP `403`) if that user is removed from the org. Headless/MDM-enrolled devices only store `git_email` as self-reported metadata and start out unassigned. Once an admin assigns one to a member in **Devices**, removing that member revokes it too. Unassigned devices must be revoked separately during offboarding.
 - **Session scoping**: Sessions are keyed by `(organization, device, agent, external_session_id)`. Re-enrolling a laptop issues a new device ID and can split an ongoing session across two records.
 - **Remote controls**: Admins can restrict `AllowedAgents`, toggle `AllowRemoteCommands`, and pause collection remotely (collection also pauses automatically if a device's watched agents have no overlap with the org's allowed agents). Devices with `command:exec` only execute five allowlisted actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`) under an at-least-once 5-minute delivery lease (the server records the first reported result and ignores duplicates).
+
+## Signing in
+
+- Passwords are stored as bcrypt hashes. Repeated failed sign-ins are slowed down.
+- [Two-factor login](../access/#your-account) is optional and applies to password sign-ins. The secret and recovery codes are encrypted with `APP_KEY`. Changing them requires confirming the password again.
+- [API tokens](../api/) are stored as hashes, only read, belong to one organization, and stop working when their owner loses access to it. Reading conversations needs a separate permission, chosen when the token is created.
+- Creating and revoking tokens, password changes and two-factor changes are written to the audit log.
+
+## AI summaries
+
+[Session summaries](../sessions/#ai-summaries) are off by default. When an admin turns them on, prompts and agent replies are sent to the provider that admin chose, using your organization's own API key. Tool output and the agent's reasoning are not sent, but a prompt or a reply can still quote code or a secret that masking missed. Read your provider's data terms first, or use an Ollama server you run.
+
+The API key is encrypted with `APP_KEY` and is never shown again. Turning summaries off stops new requests; summaries already written stay with their sessions.
 
 ## Transport and container hardening
 

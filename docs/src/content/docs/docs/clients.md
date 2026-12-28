@@ -6,7 +6,7 @@ description: Install Spanley on a developer's machine, connect it to your server
 Most developers need three commands, run from a checkout of the repository:
 
 ```bash
-sh server/public/install.sh --version 0.0.7
+sh server/public/install.sh --version 0.0.8
 spanley login --server https://spanley.example.com
 spanley install-service
 ```
@@ -27,7 +27,7 @@ make client-build
 Or install a signed release binary into `$HOME/.local/bin` using the installer script in the repo (requires Cosign 3 to verify the signature before installing):
 
 ```bash
-sh server/public/install.sh --version 0.0.7
+sh server/public/install.sh --version 0.0.8
 ```
 
 Note that release binaries aren't Apple-notarized or Windows Authenticode-signed yet. Verification uses Cosign keyless signatures instead. See [Releases](../releases/) if you want to verify artifacts by hand.

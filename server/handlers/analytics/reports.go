@@ -436,7 +436,7 @@ func (s scope) costliest(ctx context.Context) ([]TopSession, error) {
 	return db.Select[TopSession](ctx, with+`, ranked as (
 			select u.session_id, `+totalsSQL+` from usage u group by u.session_id order by cost_usd desc, tokens desc, u.session_id desc limit ?
 		)
-		select s.id, coalesce(nullif(s.title, ''), s.external_session_id) as title, s.agent_type, coalesce(s.project_name, '') as project_name,
+		select s.id, coalesce(nullif(s.summary_title, ''), nullif(s.title, ''), s.external_session_id) as title, s.agent_type, coalesce(s.project_name, '') as project_name,
 			coalesce(m.name, '') as user_name, coalesce(d.hostname, '') as hostname, r.tool_calls, r.tokens, r.cost_usd, s.last_activity_at
 		from ranked r
 		join trace_sessions s on s.id = r.session_id

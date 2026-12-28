@@ -23,9 +23,9 @@ import (
 	"app/spanley"
 )
 
-func setupIngest(t *testing.T) (*laraveltest.Client, *models.Organization, models.Device) {
+func setupIngest(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client, *models.Organization, models.Device) {
 	t.Helper()
-	client := tests.New(t)
+	client := tests.New(t, with...)
 	user := client.Create(factories.User)
 	org, err := spanley.CreateOrganizationForUser(client.Context(), &user, "Ingest Corp", nil)
 	if err != nil {

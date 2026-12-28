@@ -33,7 +33,7 @@ Compose starts `postgres` (PostgreSQL 16), runs a one-shot `migrate` container, 
 If you'd rather pull a published container image instead of building locally:
 
 ```bash
-export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.7
+export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
 docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```

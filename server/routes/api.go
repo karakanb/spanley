@@ -4,7 +4,9 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -39,5 +41,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/devices/heartbeat", apihandler.Heartbeat)
 		route.Get("/devices/commands", apihandler.ListCommands)
 		route.Post("/devices/commands/{command}/result", apihandler.ReportCommandResult)
+
+		// Read-only access for people's own scripts and BI tools, with personal API tokens
+		route.Middleware(auth.Authenticate{}, middleware.ThrottlePerMinute(120), auth.RequireScopes(spanley.ScopeUsage)).Group(func(route *routing.Router) {
+			route.Get("/me", apihandler.Me)
+			route.Get("/usage", apihandler.Usage)
+			route.Get("/sessions", apihandler.ListSessions)
+			route.Get("/sessions/{session}", apihandler.ShowSession)
+			route.Get("/sessions/{session}/events", apihandler.ListSessionEvents).Middleware(auth.RequireScopes(spanley.ScopeTranscripts))
+		})
 	})
 }

@@ -14,4 +14,6 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000002_harden_trace_collection", Run: hardenTraceCollection},
 	{Name: "2026_12_17_000001_scope_sessions_to_device", Run: scopeSessionsToDevice},
 	{Name: "2026_12_22_000001_add_login_disabled_to_organization_members", Run: addLoginDisabledToOrganizationMembers},
+	{Name: "2026_12_29_000001_add_two_factor_and_api_tokens", Run: addTwoFactorAndAPITokens},
+	{Name: "2026_12_29_000002_add_session_summaries", Run: addSessionSummaries},
 }

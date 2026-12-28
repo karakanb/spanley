@@ -32,6 +32,8 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
+			m.Tokens = true
+			m.TokenPrefix = "spanley_pat_"
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,

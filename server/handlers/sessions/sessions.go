@@ -51,7 +51,7 @@ type FilterQuery struct {
 var sortExpressions = map[string]string{
 	"last_activity": "last_activity_at",
 	"started":       "started_at",
-	"title":         "title",
+	"title":         "coalesce(nullif(summary_title, ''), title)",
 	"agent":         "agent_type",
 	"project":       "project_name",
 	"branch":        "git_branch",
@@ -190,7 +190,7 @@ type HydratedEvent struct {
 
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	org, _, err := spanley.ActiveOrganization(r, user)
+	org, member, err := spanley.ActiveOrganization(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -210,6 +210,10 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	svc := services.From(r)
+	summarySettings, err := svc.Summaries.Settings(r, org.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	type typeCount struct {
 		EventType string `json:"event_type"`
@@ -227,9 +231,10 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Sessions/Show", inertia.Props{
-		"session":    session,
-		"typeCounts": typeCounts,
-		"s3Bucket":   svc.S3Bucket,
+		"session":      session,
+		"typeCounts":   typeCounts,
+		"s3Bucket":     svc.S3Bucket,
+		"canSummarize": summarySettings.Enabled && (member.IsAdmin() || user.IsSuperAdmin),
 	})
 }
 
@@ -311,12 +316,11 @@ func Export(r *web.Request) *web.Response {
 
 	case "markdown", "md":
 		return web.StreamDownload(baseName+".md", func(w io.Writer) error {
-			title := session.ExternalSessionID
-			if session.Title != nil && *session.Title != "" {
-				title = *session.Title
-			}
 			bw := bufio.NewWriter(w)
-			fmt.Fprintf(bw, "# %s\n\n", title)
+			fmt.Fprintf(bw, "# %s\n\n", session.DisplayTitle())
+			if session.Summary != nil {
+				fmt.Fprintf(bw, "%s\n\n", *session.Summary)
+			}
 			fmt.Fprintf(bw, "- **Agent**: `%s`\n", session.AgentType)
 			fmt.Fprintf(bw, "- **Session ID**: `%s`\n", session.ExternalSessionID)
 			fmt.Fprintf(bw, "- **Source Path**: `%s`\n", session.SourcePath)
@@ -487,7 +491,7 @@ func BulkExport(r *web.Request) *web.Response {
 			if err := bw.WriteByte('['); err != nil {
 				return err
 			}
-		} else if err := cw.Write([]string{"id", "agent_type", "external_session_id", "title", "project", "git_branch", "model", "user_email", "device", "events", "turns", "tool_calls", "input_tokens", "output_tokens", "cost_usd", "storage_driver", "source_path", "last_activity_at"}); err != nil {
+		} else if err := cw.Write([]string{"id", "agent_type", "external_session_id", "title", "project", "git_branch", "model", "user_email", "device", "events", "turns", "tool_calls", "input_tokens", "output_tokens", "cost_usd", "storage_driver", "source_path", "last_activity_at", "summary_title", "summary", "outcome"}); err != nil {
 			return err
 		}
 		first := true
@@ -547,7 +551,7 @@ func writeSessionCSV(w *csv.Writer, s *models.TraceSession) error {
 		derefStr(s.GitBranch), derefStr(s.ModelName), email, device, strconv.FormatInt(s.EventCount, 10),
 		strconv.FormatInt(s.TurnCount, 10), strconv.FormatInt(s.ToolCallCount, 10), strconv.FormatInt(s.InputTokens, 10),
 		strconv.FormatInt(s.OutputTokens, 10), s.EstimatedCostUSD.String(), s.StorageDriver, s.SourcePath,
-		s.LastActivityAt.UTC().Format(time.RFC3339),
+		s.LastActivityAt.UTC().Format(time.RFC3339), derefStr(s.SummaryTitle), derefStr(s.Summary), derefStr(s.SummaryOutcome),
 	})
 }
 
@@ -610,7 +614,7 @@ func buildFilteredSessionQuery(orgID int64, filters FilterQuery) *model.Builder[
 		// The builder's Where only knows portable operators, so case-insensitive matching uses raw ILIKE.
 		q = q.WhereGroup(func(g *model.Builder[models.TraceSession]) *model.Builder[models.TraceSession] {
 			g = g.WhereRaw("title ilike ?", like)
-			for _, col := range []string{"project_name", "git_branch", "git_repo", "model_name", "source_path", "external_session_id"} {
+			for _, col := range []string{"summary_title", "summary", "project_name", "git_branch", "git_repo", "model_name", "source_path", "external_session_id"} {
 				g = g.OrWhereRaw(col+" ilike ?", like)
 			}
 			return g

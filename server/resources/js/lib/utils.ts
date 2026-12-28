@@ -5,6 +5,7 @@ import claudeCodeLogo from '@/assets/agents/claude-code.svg';
 import claudeLogo from '@/assets/agents/claude.svg';
 import codexLogo from '@/assets/agents/codex.svg';
 import opencodeLogo from '@/assets/agents/opencode.svg';
+import type { SessionOutcome } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -147,3 +148,18 @@ export function cleanSessionTitle(raw: string | null | undefined, max = 120): st
         .trim();
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
+
+/** The title to show for a session: the one from its summary, or else the agent's or the first prompt. */
+export function sessionTitle(
+    s: { summary_title: string | null; title: string | null; external_session_id: string },
+    max?: number,
+): string {
+    return cleanSessionTitle(s.summary_title, max) || cleanSessionTitle(s.title, max) || s.external_session_id;
+}
+
+export const OUTCOME_LABEL: Record<SessionOutcome, string> = {
+    completed: 'Completed',
+    partial: 'Partly done',
+    failed: 'Not achieved',
+    unclear: 'Unclear',
+};

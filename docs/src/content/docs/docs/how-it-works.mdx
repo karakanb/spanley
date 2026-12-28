@@ -42,8 +42,8 @@ The server is one program that runs in three roles, plus a PostgreSQL database.
 <Diagram name="server" />
 
 - **Server** answers daemons and browsers.
-- **Scheduler** adds upkeep jobs to a queue: storage every minute, model prices every hour.
-- **Worker** runs those jobs. It moves large payloads to S3 or R2 if you use them, deletes sessions past your retention period, and refreshes prices.
+- **Scheduler** adds upkeep jobs to a queue: storage every minute, [session summaries](../sessions/#ai-summaries) every five minutes if they are on, and model prices every hour.
+- **Worker** runs those jobs. It moves large payloads to S3 or R2 if you use them, deletes sessions past your retention period, writes summaries, and refreshes prices.
 
 If the worker or scheduler stops, syncing still works, but old sessions stay and prices go stale. [Operations](../operations/) covers how to run and monitor them.
 

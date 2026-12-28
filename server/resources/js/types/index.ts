@@ -138,6 +138,33 @@ export interface OrganizationInvitation {
     team?: Team;
 }
 
+export interface APIToken {
+    id: number;
+    name: string;
+    scopes: string[];
+    organization: string;
+    created_at: string;
+    last_used_at: string | null;
+    expires_at: string | null;
+}
+
+export interface SummarySettings {
+    settings: {
+        enabled: boolean;
+        provider: string;
+        model: string | null;
+        daily_limit: number;
+        backfill_days: number;
+        last_error: string | null;
+        last_error_at: string | null;
+    };
+    has_key: boolean;
+    used_today: number;
+    providers: string[];
+}
+
+export type SessionOutcome = 'completed' | 'partial' | 'failed' | 'unclear';
+
 export interface TraceSession {
     id: number;
     organization_id: number;
@@ -166,6 +193,11 @@ export interface TraceSession {
     raw_bytes: number;
     storage_driver: 'database' | 's3';
     storage_key: string | null;
+    summary_title: string | null;
+    summary: string | null;
+    summary_outcome: SessionOutcome | null;
+    summary_model: string | null;
+    summarized_at: string | null;
     started_at: string;
     last_activity_at: string;
     user?: User;

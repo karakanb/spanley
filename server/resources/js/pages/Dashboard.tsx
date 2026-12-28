@@ -10,7 +10,15 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { axisProps, ChartContainer, chartTheme, ChartTooltipContent } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout';
-import { formatAxisNumber, formatBytes, formatCost, formatNumber, formatRelativeTime, getAgentMeta } from '@/lib/utils';
+import {
+    formatAxisNumber,
+    formatBytes,
+    formatCost,
+    formatNumber,
+    formatRelativeTime,
+    getAgentMeta,
+    sessionTitle,
+} from '@/lib/utils';
 import type { TraceSession } from '@/types';
 
 interface DashboardProps {
@@ -236,7 +244,7 @@ export default function Dashboard({
                                                 href={`/sessions/${s.id}`}
                                                 className="block truncate font-medium hover:underline"
                                             >
-                                                {s.title || s.external_session_id}
+                                                {sessionTitle(s)}
                                             </Link>
                                             <span className="block truncate text-xs text-muted-foreground">
                                                 {s.project_name || 'No project'}

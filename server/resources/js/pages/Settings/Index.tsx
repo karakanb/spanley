@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { HardDrive, RefreshCw, ScrollText } from 'lucide-react';
 import * as React from 'react';
 import { EmptyState } from '@/components/EmptyState';
+import { SummarySettingsCard } from '@/components/settings/SummarySettingsCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout';
 import { cn, formatBytes, formatNumber, formatRelativeTime } from '@/lib/utils';
-import type { AuditLog, GoogleWorkspaceConnection, Organization } from '@/types';
+import type { AuditLog, GoogleWorkspaceConnection, Organization, SummarySettings } from '@/types';
 
 interface SettingsIndexProps {
     organization: Organization;
@@ -43,9 +44,10 @@ interface SettingsIndexProps {
         endpoint: string;
     };
     auditLogs: AuditLog[];
+    summaries: SummarySettings;
 }
 
-type SettingsTab = 'general' | 'storage' | 'google' | 'audit';
+type SettingsTab = 'general' | 'summaries' | 'storage' | 'google' | 'audit';
 
 const STORAGE_DRIVERS: {
     id: 'database' | 's3';
@@ -122,6 +124,7 @@ export default function SettingsIndex({
     pendingOffload,
     s3Config,
     auditLogs,
+    summaries,
 }: SettingsIndexProps) {
     const [tab, setTab] = React.useState<SettingsTab>('general');
     const [syncAccessToken, setSyncAccessToken] = React.useState('');
@@ -202,6 +205,7 @@ export default function SettingsIndex({
             <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
                 <TabsList>
                     <TabsTrigger value="general">General</TabsTrigger>
+                    <TabsTrigger value="summaries">AI summaries</TabsTrigger>
                     <TabsTrigger value="storage">Storage</TabsTrigger>
                     <TabsTrigger value="google">Google Workspace</TabsTrigger>
                     <TabsTrigger value="audit">
@@ -315,6 +319,10 @@ export default function SettingsIndex({
                             {saveFooter(generalForm.processing)}
                         </Card>
                     </form>
+                </TabsContent>
+
+                <TabsContent value="summaries">
+                    <SummarySettingsCard summaries={summaries} canManage={canManage} />
                 </TabsContent>
 
                 <TabsContent value="storage">

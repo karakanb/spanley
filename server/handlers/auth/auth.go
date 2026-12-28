@@ -58,21 +58,14 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	limit := rate.PerMinute(10)
-	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
-	if _, err := rate.Check(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please wait a minute."))
-		}
+	if err := auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerMinute(10)); err != nil {
 		return web.Fail(err)
 	}
 
-	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
-		_ = rate.Hit(r, key, limit)
-		return web.Fail(err)
-	}
-	_ = rate.Clear(r, key)
+	return signedIn(r)
+}
 
+func signedIn(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil {
 		_, _ = db.Table("users").WhereEq("id", user.ID).Update(r, db.Values{
 			"last_active_at": time.Now().UTC(),
@@ -80,6 +73,38 @@ func Login(r *web.Request) *web.Response {
 	}
 
 	return auth.RedirectIntendedRoute("dashboard")
+}
+
+func ShowTwoFactorChallenge(r *web.Request) *web.Response {
+	user, err := auth.ChallengedUser[models.User](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if user == nil {
+		return web.RedirectRoute("login")
+	}
+
+	return inertia.Render("Auth/TwoFactorChallenge", inertia.Props{})
+}
+
+type TwoFactorChallengeForm struct {
+	Code string `json:"code"`
+}
+
+func (f *TwoFactorChallengeForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Code, rule.Required))
+}
+
+func TwoFactorChallenge(r *web.Request) *web.Response {
+	form, err := r.Validate[TwoFactorChallengeForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.CompleteTwoFactorChallenge(r, form.Code); err != nil {
+		return web.Fail(err)
+	}
+
+	return signedIn(r)
 }
 
 func ShowRegister(r *web.Request) *web.Response {
@@ -178,7 +203,7 @@ func Register(r *web.Request) *web.Response {
 }
 
 func Logout(r *web.Request) *web.Response {
-	if err := auth.Logout(r); err != nil {
+	if err := auth.LogoutCurrentDevice(r); err != nil {
 		return web.Fail(err)
 	}
 	inertia.ClearHistory(r)
@@ -205,7 +230,7 @@ func SocialCallback(r *web.Request) *web.Response {
 		return web.Redirect("/login")
 	}
 
-	if err := auth.Login(r, user, true); err != nil {
+	if err := auth.LoginWithTwoFactor(r, user, true); err != nil {
 		return web.Fail(err)
 	}
 	return auth.RedirectIntendedRoute("dashboard")

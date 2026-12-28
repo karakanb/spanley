@@ -22,7 +22,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AppLayout from '@/layouts/AppLayout';
 import {
     AGENT_META,
-    cleanSessionTitle,
+    OUTCOME_LABEL,
+    sessionTitle,
     cn,
     formatBytes,
     formatCost,
@@ -103,15 +104,28 @@ const COLUMNS: Column[] = [
         required: true,
         className: 'max-w-[26rem] min-w-56',
         cell: (s) => (
-            <Link
-                href={`/sessions/${s.id}`}
-                onClick={(e) => e.stopPropagation()}
-                className="block truncate font-medium hover:underline"
-                title={cleanSessionTitle(s.title, 500)}
-            >
-                {cleanSessionTitle(s.title) || s.external_session_id}
-            </Link>
+            <>
+                <Link
+                    href={`/sessions/${s.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="block truncate font-medium hover:underline"
+                    title={sessionTitle(s, 500)}
+                >
+                    {sessionTitle(s)}
+                </Link>
+                {s.summary && (
+                    <span className="block truncate text-xs text-muted-foreground" title={s.summary}>
+                        {s.summary}
+                    </span>
+                )}
+            </>
         ),
+    },
+    {
+        id: 'outcome',
+        label: 'Outcome',
+        defaultHidden: true,
+        cell: (s) => (s.summary_outcome ? <Muted>{OUTCOME_LABEL[s.summary_outcome]}</Muted> : <Dash />),
     },
     {
         id: 'agent',
@@ -566,6 +580,7 @@ export default function SessionsIndex({
                                             key={c.id}
                                             className={cn(
                                                 'h-9 py-0 first:pl-4 last:pr-4',
+                                                s.summary && 'h-12',
                                                 c.align === 'right' && 'text-right tabular-nums',
                                                 c.required && STICKY_CELL,
                                             )}

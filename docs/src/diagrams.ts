@@ -326,8 +326,8 @@ export const diagrams = define({
 
   trust: {
     label:
-      'Agent logs are read by the daemon on the laptop, which masks known secrets before sending sessions over HTTPS to your server and storage. Every workspace member can read them. Separately, the daemon and server send anonymous usage pings to events.getbruin.com, which can be turned off.',
-    caption: 'Sessions go only to the server you run. The dashed line is anonymous usage data, which carries no session content and can be turned off.',
+      'Agent logs are read by the daemon on the laptop, which masks known secrets before sending sessions over HTTPS to your server and storage. Every workspace member can read them. Separately, the daemon and server send anonymous usage pings to events.getbruin.com, which can be turned off. If an admin turns on AI summaries, the server also sends prompts and replies to the AI provider they chose.',
+    caption: 'Sessions go only to the server you run, unless an admin turns on AI summaries, which send prompts and replies to the provider they choose. The dashed line is anonymous usage data, which carries no session content and can be turned off.',
     wide: {
       w: 720,
       h: 270,

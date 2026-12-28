@@ -9,7 +9,7 @@ description: Find a session, read what the agent did, and share or export it.
 
 ## Find a session
 
-Search matches a session's title, project, branch, repository, model, file path and ID. It doesn't look inside conversations, so search for where the work happened, not for something that was said.
+Search matches a session's title, summary, project, branch, repository, model, file path and ID. It doesn't look inside conversations, so search for where the work happened, not for something that was said.
 
 Combine search with filters for agent, project, team, contributor, model, device and date. The filters are part of the page address, so you can bookmark a view or send it to a colleague.
 
@@ -30,6 +30,22 @@ A few that are often useful:
 The side panel shows tokens, estimated cost, model, branch and directory. Cost is an estimate from public list prices. It won't match your invoice if you have a subscription or negotiated rates.
 
 A session that is still running keeps growing. New activity usually arrives within half a minute.
+
+## AI summaries
+
+Agents often name a session after its first prompt, or not at all. With summaries on, a model gives each session a readable title, two or three sentences on what the agent did, and an outcome: completed, partly done, not achieved or unclear. They appear in the list, on the session page and in exports, and search covers them.
+
+Summaries are **off until an admin turns them on** in **Settings** → **AI summaries**:
+
+1. Pick a provider: Anthropic, OpenAI, Gemini, or [your own Ollama server](../operations/#ollama-for-session-summaries).
+2. Enter your API key. Spanley checks it with one small request before saving, and stores it encrypted.
+3. Choose whether to include sessions from before today, and how many summaries to write per day at most.
+
+A session is summarized once it has been quiet for 30 minutes, and again if it continues later. Admins can also select **Summarize** or **Rewrite** on a session.
+
+**What the provider receives:** the prompts and the agent's replies, shortened if the session is long, and the names of the tools it used. Tool output, the agent's reasoning and file contents that only appear there are not sent. Your provider bills you for the requests.
+
+A summary is a model's reading of the session and can be wrong. The conversation is the record.
 
 ## Export and delete
 

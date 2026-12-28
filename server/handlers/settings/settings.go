@@ -62,6 +62,10 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	svc := services.From(r)
+	summaries, err := summaryProps(r, org, member.IsAdmin() || user.IsSuperAdmin)
+	if err != nil {
+		return web.Fail(err)
+	}
 	pendingOffload, err := svc.TraceStore.PendingOffloadCount(r, org.ID)
 	if err != nil {
 		return web.Fail(err)
@@ -81,6 +85,7 @@ func Index(r *web.Request) *web.Response {
 			"endpoint":   svc.S3Endpoint,
 		},
 		"auditLogs": auditLogs,
+		"summaries": summaries,
 	})
 }
 

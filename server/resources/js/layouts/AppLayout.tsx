@@ -14,6 +14,7 @@ import {
     Plus,
     Settings,
     Terminal,
+    UserRound,
     Users,
 } from 'lucide-react';
 import * as React from 'react';
@@ -197,6 +198,12 @@ export default function AppLayout({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
+                    <Link href="/account">
+                        <UserRound />
+                        Account
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                     <Link href="/settings">
                         <Settings />
                         Settings
@@ -275,6 +282,12 @@ export default function AppLayout({
                                     </DropdownMenuItem>
                                 ))}
                                 <DropdownMenuSeparator />
+                                <DropdownMenuItem asChild>
+                                    <Link href="/account">
+                                        <UserRound />
+                                        Account
+                                    </Link>
+                                </DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => router.post('/logout')}>
                                     <LogOut />
                                     Sign out

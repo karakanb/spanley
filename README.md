@@ -61,9 +61,9 @@ make client-build
 
 ## Deploying for a team
 
-- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.7`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](docs/src/content/docs/docs/enterprise.mdx).
+- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](docs/src/content/docs/docs/enterprise.mdx).
 - **Kubernetes**: Use the Helm chart in [charts/spanley](charts/spanley/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](docs/src/content/docs/docs/kubernetes.md).
-- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.0.7` (requires Cosign 3), or roll out via MDM. See [Install the client](docs/src/content/docs/docs/clients.md).
+- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.0.8` (requires Cosign 3), or roll out via MDM. See [Install the client](docs/src/content/docs/docs/clients.md).
 
 ## Documentation
 

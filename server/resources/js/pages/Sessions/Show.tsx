@@ -10,7 +10,7 @@ import { Waterfall } from '@/components/transcript/Waterfall';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -36,7 +36,8 @@ import { fetchFullEvent, SessionSourceContext, useSessionEvents } from '@/lib/se
 import { buildTranscript, flattenTools, type ToolItem } from '@/lib/transcript';
 import { useVirtualRows } from '@/lib/use-virtual-rows';
 import {
-    cleanSessionTitle,
+    OUTCOME_LABEL,
+    sessionTitle,
     cn,
     formatBytes,
     formatCost,
@@ -50,6 +51,7 @@ interface SessionShowProps {
     session: TraceSession;
     typeCounts: { event_type: string; count: number }[];
     s3Bucket: string;
+    canSummarize: boolean;
 }
 
 type View = 'conversation' | 'timeline' | 'events';
@@ -308,7 +310,52 @@ function LoadProgress({
     );
 }
 
-export default function SessionShow({ session, typeCounts, s3Bucket }: SessionShowProps) {
+function SummaryCard({ session, canSummarize }: { session: TraceSession; canSummarize: boolean }) {
+    const [writing, setWriting] = React.useState(false);
+    if (!session.summary && !canSummarize) return null;
+
+    const write = () =>
+        router.post(
+            `/sessions/${session.id}/summary`,
+            {},
+            { preserveScroll: true, onStart: () => setWriting(true), onFinish: () => setWriting(false) },
+        );
+
+    return (
+        <Card className="mb-6 gap-3 py-5">
+            <CardHeader className="px-5">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                    Summary
+                    {session.summary_outcome && (
+                        <Badge variant={session.summary_outcome === 'completed' ? 'success' : 'muted'}>
+                            {OUTCOME_LABEL[session.summary_outcome]}
+                        </Badge>
+                    )}
+                </CardTitle>
+                {canSummarize && (
+                    <CardAction>
+                        <Button variant="outline" size="sm" onClick={write} disabled={writing}>
+                            {writing ? 'Writing…' : session.summary ? 'Rewrite' : 'Summarize'}
+                        </Button>
+                    </CardAction>
+                )}
+            </CardHeader>
+            <CardContent className="grid gap-2 px-5">
+                <p className={session.summary ? 'max-w-3xl text-sm leading-relaxed' : 'text-sm text-muted-foreground'}>
+                    {session.summary ?? 'No summary yet.'}
+                </p>
+                {session.summarized_at && (
+                    <p className="text-xs text-muted-foreground">
+                        Written by AI ({session.summary_model}) {formatRelativeTime(session.summarized_at)}. It can be
+                        wrong.
+                    </p>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+export default function SessionShow({ session, typeCounts, s3Bucket, canSummarize }: SessionShowProps) {
     const loader = useSessionEvents(session.id, session.event_count);
     // Rebuilding the transcript as chunks stream in is deferred so the page stays responsive meanwhile.
     const events = React.useDeferredValue(loader.events);
@@ -357,7 +404,7 @@ export default function SessionShow({ session, typeCounts, s3Bucket }: SessionSh
         [session.id, session.agent_type],
     );
     const agent = getAgentMeta(session.agent_type);
-    const title = cleanSessionTitle(session.title) || session.external_session_id;
+    const title = sessionTitle(session);
     const wallMs = new Date(session.last_activity_at).getTime() - new Date(session.started_at).getTime();
 
     const details = (
@@ -541,6 +588,8 @@ export default function SessionShow({ session, typeCounts, s3Bucket }: SessionSh
                     onRetry={loader.retry}
                 />
             )}
+
+            <SummaryCard session={session} canSummarize={canSummarize} />
 
             <SessionSourceContext.Provider value={source}>
                 <Tabs value={view} onValueChange={changeView} className="gap-4">

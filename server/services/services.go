@@ -22,6 +22,7 @@ type Services struct {
 	GoogleOAuthEnabled    bool
 	TraceStore            *spanley.TraceStore
 	Pricing               *spanley.Pricing
+	Summaries             *spanley.Summaries
 	S3Bucket              string
 	S3Region              string
 	S3Endpoint            string
@@ -68,6 +69,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		GoogleOAuthEnabled:    googleConfigured,
 		TraceStore:            store,
 		Pricing:               spanley.NewPricing(),
+		Summaries:             &spanley.Summaries{OllamaURL: spanley.OllamaAPI(env.String("SPANLEY_OLLAMA_URL", ""))},
 		S3Bucket:              s3Bucket,
 		S3Region:              s3Region,
 		S3Endpoint:            s3Endpoint,

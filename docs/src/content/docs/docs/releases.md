@@ -3,14 +3,14 @@ title: Releases and verification
 description: Install and verify Cosign-signed client binaries, Helm charts, and container images.
 ---
 
-Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64`, `windows-amd64.exe`), an unsigned universal macOS `.pkg` (`spanley-X.Y.Z-macos-universal.pkg`), the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest version and use it in place of `0.0.7` below.
+Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64`, `windows-amd64.exe`), an unsigned universal macOS `.pkg` (`spanley-X.Y.Z-macos-universal.pkg`), the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest version and use it in place of `0.0.8` below.
 
 ## Installing a verified client binary
 
 Run the installer script from a local checkout (rather than piping `curl` into `sh`). It requires Cosign 3, downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `spanley` to `$HOME/.local/bin`:
 
 ```bash
-sh server/public/install.sh --version 0.0.7
+sh server/public/install.sh --version 0.0.8
 ```
 
 Use `--dir /usr/local/bin` to install somewhere else.
@@ -22,7 +22,7 @@ Stable `vX.Y.Z` releases are signed by `.github/workflows/release.yml` using Cos
 Verify a client binary:
 
 ```bash
-VERSION=0.0.7
+VERSION=0.0.8
 ASSET="spanley-${VERSION}-linux-amd64"
 REPO="https://github.com/karakanb/spanley"
 
@@ -60,10 +60,10 @@ cosign verify-blob \
 Resolve the manifest digest for `ghcr.io/karakanb/spanley:vX.Y.Z` and verify it with Cosign 3:
 
 ```bash
-DIGEST=$(docker buildx imagetools inspect ghcr.io/karakanb/spanley:v0.0.7 --format '{{json .Manifest.Digest}}' | tr -d '"')
+DIGEST=$(docker buildx imagetools inspect ghcr.io/karakanb/spanley:v0.0.8 --format '{{json .Manifest.Digest}}' | tr -d '"')
 
 cosign verify \
-  --certificate-identity "https://github.com/karakanb/spanley/.github/workflows/release.yml@refs/tags/v0.0.7" \
+  --certificate-identity "https://github.com/karakanb/spanley/.github/workflows/release.yml@refs/tags/v0.0.8" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
   "ghcr.io/karakanb/spanley@${DIGEST}"
 ```
@@ -71,7 +71,7 @@ cosign verify \
 To run a published image with Docker Compose:
 
 ```bash
-export SPANLEY_IMAGE="ghcr.io/karakanb/spanley:v0.0.7"
+export SPANLEY_IMAGE="ghcr.io/karakanb/spanley:v0.0.8"
 docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```

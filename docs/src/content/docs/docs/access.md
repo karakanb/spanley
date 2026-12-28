@@ -26,6 +26,17 @@ To give someone admin access, choose the **Admin** role when you create the invi
 
 Use **Team** → **Add without login** for people who should own devices and appear in analytics but don't need the web UI. They can't sign in with a password or Google. Invite them later to give them access; accepting the invitation keeps their devices and sessions.
 
+## Your account
+
+Open the menu with your name and choose **Account** to:
+
+- **Change your password.** This signs you out everywhere else.
+- **Turn on two-factor login.** Signing in with your password then also asks for a code from an authenticator app such as 1Password or Google Authenticator. Save the eight recovery codes somewhere other than your phone; each works once. Google sign-in relies on Google's own two-step verification instead.
+- **Sign out your other devices**, for example after using a shared computer. Signing out normally only affects the browser you are in.
+- **Create API tokens** to read usage and sessions from scripts and BI tools. See [Read API](../api/).
+
+If someone loses both their phone and their recovery codes, the person who runs the server can [reset two-factor login](../operations/#someone-lost-their-authenticator).
+
 ## Google Workspace SSO and domain auto-join
 
 Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and register `https://spanley.example.com/auth/google/callback` as an authorized redirect URI in Google Cloud.
@@ -60,6 +71,6 @@ A device's sessions are credited to its owner. Someone who connects a machine wi
 
 When someone leaves:
 
-1. **Remove them in Team.** Every device they own stops syncing right away, and directory sync won't add them back unless they accept a new invitation. Their past sessions stay.
+1. **Remove them in Team.** Every device they own stops syncing right away, and directory sync won't add them back unless they accept a new invitation. Their API tokens stop working too. Their past sessions stay.
 2. **Look for devices without an owner.** Spanley can't tell who those belong to, so revoke theirs yourself in **Devices**.
 3. **Revoke enrollment tokens** they had access to.

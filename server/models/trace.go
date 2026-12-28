@@ -36,42 +36,59 @@ func IsValidAgentType(agent string) bool {
 }
 
 type TraceSession struct {
-	ID                int64                   `json:"id"`
-	OrganizationID    int64                   `json:"organization_id"`
-	DeviceID          *int64                  `json:"device_id"`
-	UserID            *int64                  `json:"user_id"`
-	TeamID            *int64                  `json:"team_id"`
-	AgentType         string                  `json:"agent_type"`
-	ExternalSessionID string                  `json:"external_session_id"`
-	Title             *string                 `json:"title"`
-	SourcePath        string                  `json:"source_path"`
-	WorkingDirectory  *string                 `json:"working_directory"`
-	ProjectName       *string                 `json:"project_name"`
-	GitRepo           *string                 `json:"git_repo"`
-	GitBranch         *string                 `json:"git_branch"`
-	ModelName         *string                 `json:"model_name"`
-	AgentVersion      *string                 `json:"agent_version"`
-	Status            string                  `json:"status" db:",default"`
-	EventCount        int64                   `json:"event_count" db:",default"`
-	TurnCount         int64                   `json:"turn_count" db:",default"`
-	ToolCallCount     int64                   `json:"tool_call_count" db:",default"`
-	InputTokens       int64                   `json:"input_tokens" db:",default"`
-	OutputTokens      int64                   `json:"output_tokens" db:",default"`
-	CacheReadTokens   int64                   `json:"cache_read_tokens" db:",default"`
-	CacheWriteTokens  int64                   `json:"cache_write_tokens" db:",default"`
-	EstimatedCostUSD  numeric.Decimal         `json:"estimated_cost_usd" db:",default"`
-	RawBytes          int64                   `json:"raw_bytes" db:",default"`
-	StorageDriver     string                  `json:"storage_driver" db:",default"`
-	StorageKey        *string                 `json:"storage_key"`
-	Metadata          db.JSON[map[string]any] `json:"metadata" db:",default"`
-	StartedAt         time.Time               `json:"started_at" db:",default"`
-	LastActivityAt    time.Time               `json:"last_activity_at" db:",default"`
-	CreatedAt         time.Time               `json:"created_at"`
-	UpdatedAt         time.Time               `json:"updated_at"`
+	ID                 int64                   `json:"id"`
+	OrganizationID     int64                   `json:"organization_id"`
+	DeviceID           *int64                  `json:"device_id"`
+	UserID             *int64                  `json:"user_id"`
+	TeamID             *int64                  `json:"team_id"`
+	AgentType          string                  `json:"agent_type"`
+	ExternalSessionID  string                  `json:"external_session_id"`
+	Title              *string                 `json:"title"`
+	SourcePath         string                  `json:"source_path"`
+	WorkingDirectory   *string                 `json:"working_directory"`
+	ProjectName        *string                 `json:"project_name"`
+	GitRepo            *string                 `json:"git_repo"`
+	GitBranch          *string                 `json:"git_branch"`
+	ModelName          *string                 `json:"model_name"`
+	AgentVersion       *string                 `json:"agent_version"`
+	Status             string                  `json:"status" db:",default"`
+	EventCount         int64                   `json:"event_count" db:",default"`
+	TurnCount          int64                   `json:"turn_count" db:",default"`
+	ToolCallCount      int64                   `json:"tool_call_count" db:",default"`
+	InputTokens        int64                   `json:"input_tokens" db:",default"`
+	OutputTokens       int64                   `json:"output_tokens" db:",default"`
+	CacheReadTokens    int64                   `json:"cache_read_tokens" db:",default"`
+	CacheWriteTokens   int64                   `json:"cache_write_tokens" db:",default"`
+	EstimatedCostUSD   numeric.Decimal         `json:"estimated_cost_usd" db:",default"`
+	RawBytes           int64                   `json:"raw_bytes" db:",default"`
+	StorageDriver      string                  `json:"storage_driver" db:",default"`
+	StorageKey         *string                 `json:"storage_key"`
+	Metadata           db.JSON[map[string]any] `json:"metadata" db:",default"`
+	SummaryTitle       *string                 `json:"summary_title"`
+	Summary            *string                 `json:"summary"`
+	SummaryOutcome     *string                 `json:"summary_outcome"`
+	SummaryModel       *string                 `json:"summary_model"`
+	SummarizedAt       *time.Time              `json:"summarized_at"`
+	SummaryEventCount  *int64                  `json:"-"`
+	SummaryAttemptedAt *time.Time              `json:"-"`
+	StartedAt          time.Time               `json:"started_at" db:",default"`
+	LastActivityAt     time.Time               `json:"last_activity_at" db:",default"`
+	CreatedAt          time.Time               `json:"created_at"`
+	UpdatedAt          time.Time               `json:"updated_at"`
 
 	User   *User   `json:"user,omitzero" model:"belongs_to"`
 	Device *Device `json:"device,omitzero" model:"belongs_to"`
 	Team   *Team   `json:"team,omitzero" model:"belongs_to"`
+}
+
+// DisplayTitle is the summary's title, or else the one the agent or the first prompt gave the session.
+func (s TraceSession) DisplayTitle() string {
+	for _, title := range []*string{s.SummaryTitle, s.Title} {
+		if title != nil && *title != "" {
+			return *title
+		}
+	}
+	return s.ExternalSessionID
 }
 
 type TraceEvent struct {

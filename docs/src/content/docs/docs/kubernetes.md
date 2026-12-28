@@ -45,7 +45,7 @@ Create `values-prod.yaml`. The chart requires `appUrl` to be HTTPS and requires 
 ```yaml
 image:
   repository: ghcr.io/karakanb/spanley
-  tag: v0.0.7
+  tag: v0.0.8
   pullPolicy: IfNotPresent
 
 appUrl: https://spanley.example.com

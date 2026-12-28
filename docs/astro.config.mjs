@@ -41,7 +41,7 @@ export default defineConfig({
       {label: 'Use Spanley', items: ['docs/sessions', 'docs/analytics']},
       {label: 'Roll out to a team', items: [{slug: 'docs/rollout', label: 'Rollout guide'}, 'docs/clients', 'docs/mdm', 'docs/access']},
       {label: 'Run the server', items: ['docs/enterprise', 'docs/kubernetes', 'docs/operations']},
-      {label: 'Reference', items: ['docs/security', 'docs/releases', 'docs/development']},
+      {label: 'Reference', items: ['docs/api', 'docs/security', 'docs/releases', 'docs/development']},
     ],
   })],
 });

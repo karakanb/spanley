@@ -7,10 +7,10 @@ Spanley runs four container roles against PostgreSQL 16 (plus optional S3-compat
 
 - **`migrate`**: One-shot schema migration runner.
 - **`server`**: Serves the web UI and device API on port `8000`, exposes `/up` and `/api/v1/health`, and includes `/app/spanley-server healthcheck`.
-- **`scheduler`**: Runs `/app/spanley-server schedule:work` to enqueue two non-overlapping jobs: `TraceStorage` every minute (payload offloading, session expiration, orphan cleanup) and `SyncModelPricing` every hour (refreshes pricing cache in `/app/storage`).
+- **`scheduler`**: Runs `/app/spanley-server schedule:work` to enqueue non-overlapping jobs: `TraceStorage` every minute (payload offloading, session expiration, orphan cleanup), `SummarizeSessions` every five minutes (does nothing unless [summaries](../sessions/#ai-summaries) are on), and `SyncModelPricing` every hour (refreshes pricing cache in `/app/storage`). It also deletes expired API tokens daily.
 - **`worker`**: Runs `/app/spanley-server queue:work` to execute those jobs.
 
-Keep both `worker` and `scheduler` running — without them, S3 offloading, retention cleanup, and pricing refreshes won't run.
+Keep both `worker` and `scheduler` running — without them, S3 offloading, retention cleanup, summaries, and pricing refreshes won't run.
 
 ## Backups and restores (especially with S3)
 
@@ -54,6 +54,28 @@ Two rate limits protect the ingest API:
 - `SPANLEY_ORG_INGEST_RATE_PER_MIN`: per organization (default `1800`)
 
 Hitting either returns HTTP `429` with `Retry-After` and `X-RateLimit-Limit` headers. Each server process also caps concurrent large-batch uploads at 2, returning `429` with `{"error":"busy"}` and `Retry-After: 5` when saturated.
+
+The [read API](../api/) allows 120 requests per minute per person.
+
+## Ollama for session summaries
+
+To keep summaries on your own hardware, set `SPANLEY_OLLAMA_URL` on `server`, `worker`, and `scheduler`, then restart them. **Ollama** then appears as a provider in **Settings** → **AI summaries**.
+
+```bash
+SPANLEY_OLLAMA_URL=http://ollama.internal:11434
+```
+
+The address has to be reachable from the containers, where `localhost` means the container itself. Only the server's environment can set it, so workspace admins can't point the server at other addresses. Pull the model first and enter its name in Settings.
+
+If the provider rejects a request or runs out of credit, summaries pause for 15 minutes and Settings shows the reason.
+
+## Someone lost their authenticator
+
+People sign in with a recovery code and set up two-factor login again. If they have lost those too, check it's really them, then turn it off for them:
+
+```bash
+docker compose exec server /app/spanley-server user:reset-two-factor person@example.com
+```
 
 ## Upgrades and migrations
 
