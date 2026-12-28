@@ -19,12 +19,12 @@ kubectl create secret generic spanley-env \
   --from-env-file=/secure/path/spanley.env
 ```
 
-Reference `spanley-env` in your Helm values (as documented in [Kubernetes Deployment](../../docs/src/content/docs/docs/kubernetes.md)) so `server`, `worker`, `scheduler`, and the pre-upgrade migration job mount the same environment secret.
+Reference `spanley-env` in your Helm values (as documented in [Kubernetes Deployment](https://spanley.dev/docs/kubernetes/)) so `server`, `worker`, `scheduler`, and the pre-upgrade migration job mount the same environment secret.
 
-Install from a local checkout or from a packaged release asset `.tgz`.
+Install the chart from a release. Each release publishes it as `spanley-X.Y.Z.tgz`.
 
 ```bash
-helm upgrade --install spanley ./charts/spanley \
+helm upgrade --install spanley https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz \
   --set appUrl=https://spanley.example.com \
   --set existingSecret=spanley-env \
   --set ingress.enabled=true \

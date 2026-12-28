@@ -13,6 +13,13 @@ description: Build and run Spanley natively, seed demo data, run tests, and buil
 
 ## Setup
 
+Clone the repository. Every command on this page runs from its root:
+
+```bash
+git clone https://github.com/karakanb/spanley.git
+cd spanley
+```
+
 Install frontend dependencies and copy the example env file:
 
 ```bash

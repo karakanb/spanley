@@ -9,34 +9,33 @@ By the end you'll have a local server, a connected device and one session open i
 
 - Docker Compose v2
 - `openssl`
-- Go 1.27+ (for building the client CLI)
-- A local checkout of `github.com/karakanb/spanley`
+- [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/), which checks the client's signature (`brew install cosign` on macOS)
+
+You don't need the source code. Windows users can follow along in WSL2.
 
 ## 1. Start the server stack
 
-Generate secrets for PostgreSQL and app encryption. Save them in a local `.env` file or secret manager if you plan to keep this instance around across restarts.
+Make a folder, download the Compose file, and generate secrets for PostgreSQL and app encryption:
 
 ```bash
-export POSTGRES_PASSWORD=$(openssl rand -hex 24)
-export APP_KEY="base64:$(openssl rand -base64 32)"
+mkdir spanley && cd spanley
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+(umask 077 && cat > .env <<EOF
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_KEY=base64:$(openssl rand -base64 32)
+EOF
+)
 ```
 
-Build the server image and bring up the stack:
+Keep `.env` if you plan to keep this instance: without it, the database can't be opened again. Then start everything from the same folder:
 
 ```bash
-docker compose build server
+docker compose pull
 docker compose up -d --no-build --wait
 ```
 
 Compose starts `postgres` (PostgreSQL 16), runs a one-shot `migrate` container, and starts `server`, `worker`, and `scheduler`. By default, `server` listens on `127.0.0.1:8000` with `APP_URL=http://localhost:8000`.
-
-If you'd rather pull a published container image instead of building locally:
-
-```bash
-export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
-docker compose pull server postgres
-docker compose up -d --no-build --wait
-```
 
 Confirm the server is healthy:
 
@@ -51,11 +50,12 @@ Spanley has no default admin account and doesn't seed production data. Open `htt
 
 Once that first workspace exists, public registration closes automatically. *(On public-internet installs, you can optionally set `SPANLEY_BOOTSTRAP_TOKEN` to require a setup token on `/register`.)*
 
-## 3. Build the CLI
+## 3. Install the CLI
 
 ```bash
-make client-build
-./bin/spanley version
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+export PATH="$HOME/.local/bin:$PATH"
+spanley version
 ```
 
 ## 4. Sync a synthetic test trace
@@ -79,7 +79,7 @@ EOF
 Log the test device in against your local server:
 
 ```bash
-HOME="$DEMO_DIR" ./bin/spanley login --server http://localhost:8000 --no-browser
+HOME="$DEMO_DIR" spanley login --server http://localhost:8000 --no-browser
 ```
 
 Open the URL it prints, sign in, and click **Approve**. The CLI writes the device token to `$SPANLEY_CONFIG` (`0600`).
@@ -87,10 +87,10 @@ Open the URL it prints, sign in, and click **Approve**. The CLI writes the devic
 Now inspect what it sees, run a dry run, and push the trace:
 
 ```bash
-HOME="$DEMO_DIR" ./bin/spanley sources
-HOME="$DEMO_DIR" ./bin/spanley sync --agents codex --dry-run
-HOME="$DEMO_DIR" ./bin/spanley sync --agents codex
-HOME="$DEMO_DIR" ./bin/spanley status
+HOME="$DEMO_DIR" spanley sources
+HOME="$DEMO_DIR" spanley sync --agents codex --dry-run
+HOME="$DEMO_DIR" spanley sync --agents codex
+HOME="$DEMO_DIR" spanley status
 ```
 
 You should see one synced session, `HEALTHY` in `spanley status`, and `demo-codex-001` waiting for you at `http://localhost:8000/sessions`.
@@ -103,7 +103,10 @@ You should see one synced session, `HEALTHY` in `spanley status`, and `demo-code
 rm -r "${DEMO_DIR:?}"
 unset DEMO_DIR SPANLEY_CONFIG SPANLEY_STATE
 docker compose down -v
+cd .. && rm -r spanley
 ```
+
+The client stays in `~/.local/bin/spanley`. Delete that file if you don't need it.
 
 ## Next steps
 

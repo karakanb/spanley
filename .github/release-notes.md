@@ -1,4 +1,4 @@
-Documentation is published at `https://spanley.dev/docs/`.
+Documentation is published at <https://spanley.dev/docs/>.
 
 ## Release Assets
 
@@ -22,8 +22,8 @@ cosign verify-blob \
 shasum -a 256 -c SHA256SUMS
 ```
 
-To verify and install the CLI into `$HOME/.local/bin` from a trusted checkout, run the installer script.
+To verify and install the CLI into `$HOME/.local/bin` run the installer script. It needs Cosign 3.
 
 ```bash
-sh server/public/install.sh --version @VERSION@
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/@TAG@/server/public/install.sh | sh -s -- --version @VERSION@
 ```

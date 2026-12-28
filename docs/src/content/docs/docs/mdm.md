@@ -20,7 +20,7 @@ Use the script unless your policy requires packages.
 
 ## Install with the script
 
-Run `deploy/mdm/macos-install-and-enroll.sh` as root. For the logged-in user, it:
+Copy [macos-install-and-enroll.sh](https://github.com/karakanb/spanley/blob/main/deploy/mdm/macos-install-and-enroll.sh) into your MDM tool and run it as root. For the logged-in user, it:
 
 1. Downloads the latest release from GitHub and checks it against the published checksums.
 2. Installs it at `~/.local/bin/spanley`, owned by that user, so the daemon can [update itself](../clients/#automatic-updates).
@@ -43,7 +43,7 @@ You can run it again at any time to upgrade or repair an install. Macs that are 
 
 **Mosyle, Kandji, Fleet and Intune** use variables, set at the top of the script or in the tool: `SPANLEY_SERVER` and `SPANLEY_ENROLL_TOKEN`, plus the optional `SPANLEY_VERSION`, `SPANLEY_REPO` and `SPANLEY_AUTO_UPDATE=false`.
 
-**To keep the token out of the script,** push a configuration profile based on `deploy/mdm/dev.spanley.agent.mobileconfig` with `ServerURL` and `EnrollToken` filled in. The script reads both from the profile.
+**To keep the token out of the script,** push a configuration profile based on [dev.spanley.agent.mobileconfig](https://github.com/karakanb/spanley/blob/main/deploy/mdm/dev.spanley.agent.mobileconfig) with `ServerURL` and `EnrollToken` filled in. The script reads both from the profile.
 
 :::tip[Macs that are asleep or offline]
 The script needs a logged-in user and a connection to your server. If nobody is logged in, it exits without changing anything. Run it at every login or on a schedule, not just once.
@@ -51,12 +51,12 @@ The script needs a logged-in user and a connection to your server. If nobody is 
 
 ## Install the package
 
-1. Push a configuration profile based on `deploy/mdm/dev.spanley.agent.mobileconfig` with `ServerURL` and `EnrollToken` filled in.
+1. Push a configuration profile based on [dev.spanley.agent.mobileconfig](https://github.com/karakanb/spanley/blob/main/deploy/mdm/dev.spanley.agent.mobileconfig) with `ServerURL` and `EnrollToken` filled in.
 2. Deploy `spanley-X.Y.Z-macos-universal.pkg` from [GitHub Releases](https://github.com/karakanb/spanley/releases). It works on Apple silicon and Intel Macs.
 
 The package installs to `/usr/local/bin/spanley`, enrolls the logged-in user with the profile's settings and starts the background service.
 
-To enroll in a separate Jamf Pro policy instead, use `deploy/mdm/jamf-enroll.sh` with the server address in `$4` and the token in `$5`.
+To enroll in a separate Jamf Pro policy instead, use [jamf-enroll.sh](https://github.com/karakanb/spanley/blob/main/deploy/mdm/jamf-enroll.sh) with the server address in `$4` and the token in `$5`.
 
 ## After the rollout
 

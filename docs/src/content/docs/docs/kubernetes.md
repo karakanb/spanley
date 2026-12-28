@@ -3,7 +3,7 @@ title: Kubernetes
 description: Deploy Spanley on Kubernetes with the Helm chart, external PostgreSQL over TLS, Ingress, and S3 storage.
 ---
 
-The Helm chart in `charts/spanley` deploys the Spanley HTTP server, queue worker, scheduler, and a pre-upgrade migration Job on Kubernetes 1.25+. You bring your own PostgreSQL 16 database, DNS, TLS certs, and Ingress controller.
+The [Helm chart](https://github.com/karakanb/spanley/tree/main/charts/spanley) deploys the Spanley HTTP server, queue worker, scheduler, and a pre-upgrade migration Job on Kubernetes 1.25+. You bring your own PostgreSQL 16 database, DNS, TLS certs, and Ingress controller.
 
 ## 1. Create the environment Secret
 
@@ -78,8 +78,11 @@ If you want immutable deploys, pin `image.digest` to the verified `sha256` diges
 
 With `migrate: true`, Helm runs a `pre-install` / `pre-upgrade` Job executing `/app/spanley-server migrate --force` (`backoffLimit: 1`, `activeDeadlineSeconds: 900`). Successful jobs are cleaned up automatically.
 
+Helm installs the chart straight from the release:
+
 ```bash
-helm upgrade --install spanley ./charts/spanley \
+CHART=https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz
+helm upgrade --install spanley "$CHART" \
   --namespace spanley \
   -f values-prod.yaml \
   --wait --timeout 10m
@@ -103,10 +106,11 @@ Open `https://spanley.example.com` to create the first workspace and owner accou
 
 ## Upgrading
 
-Take a fresh Postgres backup first (see [Operations](../operations/)), bump `image.tag` or `image.digest` in `values-prod.yaml`, and run:
+Take a fresh Postgres backup first (see [Operations](../operations/)), bump `image.tag` or `image.digest` in `values-prod.yaml`, and run this with the chart from the same release:
 
 ```bash
-helm upgrade spanley ./charts/spanley \
+CHART=https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz
+helm upgrade spanley "$CHART" \
   --namespace spanley \
   -f values-prod.yaml \
   --wait --timeout 10m

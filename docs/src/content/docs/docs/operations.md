@@ -81,6 +81,14 @@ docker compose exec server /app/spanley-server user:reset-two-factor person@exam
 
 Always take a PostgreSQL 16 backup before upgrading and verify it restores cleanly.
 
+With Docker Compose, change the version in `SPANLEY_IMAGE` in your `.env`, download that release's Compose file again (this replaces any edits you made to it), and restart. `migrate` runs before the server starts:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+docker compose pull
+docker compose up -d --no-build --wait
+```
+
 - **Backward-compatible upgrades**: Run the pre-upgrade migration job first, deploy the matching version to `server`, `worker`, and `scheduler`, and check `/up` and `/api/v1/health`.
 - **Breaking schema changes** (for example, changing session identity keys): Schedule a short maintenance window so old and new versions don't hit the database at the same time. Stop all app replicas, run `migrate`, and start `server`, `worker`, and `scheduler` together on the new version.
 - **Rolling back**: Stop the new `server`, `worker`, and `scheduler` instances, restore your pre-upgrade Postgres backup, and restart the previous version.

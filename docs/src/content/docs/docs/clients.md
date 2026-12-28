@@ -3,10 +3,10 @@ title: Install the client
 description: Install Spanley on a developer's machine, connect it to your server, and keep it running in the background.
 ---
 
-Most developers need three commands, run from a checkout of the repository:
+Most developers need three commands. The first one uses [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/) to check the download, so install that first (`brew install cosign` on macOS):
 
 ```bash
-sh server/public/install.sh --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
 spanley login --server https://spanley.example.com
 spanley install-service
 ```
@@ -17,18 +17,21 @@ The first sync uploads the agent history already on the machine. To see what tha
 
 ## Installing the CLI
 
-Build from source:
+On macOS and Linux, the [installer script](https://github.com/karakanb/spanley/blob/main/server/public/install.sh) downloads a release from GitHub, verifies its signature with Cosign 3, and puts it in `~/.local/bin`:
 
 ```bash
-make client-build
-./bin/spanley version
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
 ```
 
-Or install a signed release binary into `$HOME/.local/bin` using the installer script in the repo (requires Cosign 3 to verify the signature before installing):
+Add `--dir /usr/local/bin` to install somewhere else. If your shell can't find `spanley` afterwards, add the folder to your `PATH`:
 
 ```bash
-sh server/public/install.sh --version 0.0.8
+export PATH="$HOME/.local/bin:$PATH"
 ```
+
+On Windows, download `spanley-0.0.8-windows-amd64.exe` from [GitHub Releases](https://github.com/karakanb/spanley/releases) and rename it to `spanley.exe`.
+
+To build it yourself, see [Local development](../development/).
 
 Note that release binaries aren't Apple-notarized or Windows Authenticode-signed yet. Verification uses Cosign keyless signatures instead. See [Releases](../releases/) if you want to verify artifacts by hand.
 

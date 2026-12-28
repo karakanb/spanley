@@ -7,24 +7,33 @@ Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `
 
 ## Installing a verified client binary
 
-Run the installer script from a local checkout (rather than piping `curl` into `sh`). It requires Cosign 3, downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `spanley` to `$HOME/.local/bin`:
+The [installer script](https://github.com/karakanb/spanley/blob/main/server/public/install.sh) requires Cosign 3. It downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `spanley` to `$HOME/.local/bin`:
 
 ```bash
-sh server/public/install.sh --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
 ```
 
-Use `--dir /usr/local/bin` to install somewhere else.
+Add `--dir /usr/local/bin` to install somewhere else. To read the script before running it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh
+less install.sh
+sh install.sh --version 0.0.8
+```
 
 ## Verifying release artifacts manually
 
 Stable `vX.Y.Z` releases are signed by `.github/workflows/release.yml` using Cosign 3 keyless signing. Every binary, the Helm chart archive, and `SHA256SUMS` ships with a matching `.sigstore.json` bundle.
 
-Verify a client binary:
+Download a client binary and its signature, then verify it:
 
 ```bash
 VERSION=0.0.8
 ASSET="spanley-${VERSION}-linux-amd64"
 REPO="https://github.com/karakanb/spanley"
+
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/${ASSET}"
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/${ASSET}.sigstore.json"
 
 cosign verify-blob \
   --bundle "${ASSET}.sigstore.json" \
@@ -36,6 +45,9 @@ cosign verify-blob \
 Verify `SHA256SUMS` and check downloaded files against it:
 
 ```bash
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/SHA256SUMS"
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/SHA256SUMS.sigstore.json"
+
 cosign verify-blob \
   --bundle "SHA256SUMS.sigstore.json" \
   --certificate-identity "${REPO}/.github/workflows/release.yml@refs/tags/v${VERSION}" \
@@ -48,6 +60,9 @@ grep "  ${ASSET}$" SHA256SUMS | shasum -a 256 -c -
 Verify the Helm chart archive:
 
 ```bash
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/spanley-${VERSION}.tgz"
+curl -fsSLO "${REPO}/releases/download/v${VERSION}/spanley-${VERSION}.tgz.sigstore.json"
+
 cosign verify-blob \
   --bundle "spanley-${VERSION}.tgz.sigstore.json" \
   --certificate-identity "${REPO}/.github/workflows/release.yml@refs/tags/v${VERSION}" \
@@ -68,13 +83,7 @@ cosign verify \
   "ghcr.io/karakanb/spanley@${DIGEST}"
 ```
 
-To run a published image with Docker Compose:
-
-```bash
-export SPANLEY_IMAGE="ghcr.io/karakanb/spanley:v0.0.8"
-docker compose pull server postgres
-docker compose up -d --no-build --wait
-```
+To run a published image with Docker Compose, see [Production deployment](../enterprise/#one-machine-with-docker-compose).
 
 ## Signing caveats
 

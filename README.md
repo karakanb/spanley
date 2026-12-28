@@ -28,13 +28,19 @@ When an engineering team uses Claude Code, Codex, Antigravity, OpenCode, or Clau
 
 ## Quick start (Docker Compose)
 
-You'll need Docker Compose v2 and `openssl`. Generate the secrets first and keep them somewhere safe (like a `.env` file or password manager) so restarts don't lock you out of your database:
+You'll need Docker Compose v2 and `openssl`, but not the source code. Download the Compose file and generate your secrets into a `.env` file. Keep that file: without it, a restart can't open your database.
 
 ```bash
-export POSTGRES_PASSWORD=$(openssl rand -hex 24)
-export APP_KEY="base64:$(openssl rand -base64 32)"
+mkdir spanley && cd spanley
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+(umask 077 && cat > .env <<EOF
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_KEY=base64:$(openssl rand -base64 32)
+EOF
+)
 
-docker compose build server
+docker compose pull
 docker compose up -d --no-build --wait
 ```
 
@@ -49,33 +55,35 @@ Open `http://localhost:8000` to create the first workspace and owner account. On
 
 ## Try the CLI safely
 
-Build the client binary (requires Go 1.27+) and see what Spanley finds on your machine before uploading anything:
+Install the client on macOS or Linux (needs [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/) to check its signature) and see what Spanley finds on your machine before uploading anything:
 
 ```bash
-make client-build
-./bin/spanley sources
-./bin/spanley sync --dry-run
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+export PATH="$HOME/.local/bin:$PATH"
+spanley sources
+spanley sync --dry-run
 ```
 
-> Running `spanley sync` against your default home directory will upload every session it discovers. If you just want to test the pipeline end-to-end without touching your real history, follow the isolated synthetic trace walkthrough in the [Quickstart](docs/src/content/docs/docs/quickstart.md).
+> Running `spanley sync` against your default home directory will upload every session it discovers. If you just want to test the pipeline end-to-end without touching your real history, follow the isolated synthetic trace walkthrough in the [Quickstart](https://spanley.dev/docs/quickstart/).
 
 ## Deploying for a team
 
-- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](docs/src/content/docs/docs/enterprise.mdx).
-- **Kubernetes**: Use the Helm chart in [charts/spanley](charts/spanley/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](docs/src/content/docs/docs/kubernetes.md).
-- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.0.8` (requires Cosign 3), or roll out via MDM. See [Install the client](docs/src/content/docs/docs/clients.md).
+- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](https://spanley.dev/docs/enterprise/).
+- **Kubernetes**: Use the Helm chart in [charts/spanley](charts/spanley/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](https://spanley.dev/docs/kubernetes/).
+- **Workstation rollout**: Install signed client binaries with the installer script above, or roll out via MDM. See [Install the client](https://spanley.dev/docs/clients/).
 
 ## Documentation
 
-Full docs live in [docs/src/content/docs/docs/](docs/src/content/docs/docs/index.mdx) (published at `https://spanley.dev/docs/`):
+Read the docs at **[spanley.dev/docs](https://spanley.dev/docs/)**:
 
-- [Overview](docs/src/content/docs/docs/index.mdx) & [Quickstart](docs/src/content/docs/docs/quickstart.md)
-- [Install the client](docs/src/content/docs/docs/clients.md)
-- [Production deployment](docs/src/content/docs/docs/enterprise.mdx)
-- [Kubernetes](docs/src/content/docs/docs/kubernetes.md) & [Operations](docs/src/content/docs/docs/operations.md)
-- [Security & Privacy](docs/src/content/docs/docs/security.mdx)
-- [Releases & Verification](docs/src/content/docs/docs/releases.md)
-- [Local Development](docs/src/content/docs/docs/development.md)
+- [Overview](https://spanley.dev/docs/) & [Quickstart](https://spanley.dev/docs/quickstart/)
+- [Install the client](https://spanley.dev/docs/clients/)
+- [Production deployment](https://spanley.dev/docs/enterprise/)
+- [Kubernetes](https://spanley.dev/docs/kubernetes/) & [Operations](https://spanley.dev/docs/operations/)
+- [Security & Privacy](https://spanley.dev/docs/security/)
+- [Releases & Verification](https://spanley.dev/docs/releases/)
+- [Sessions](https://spanley.dev/docs/sessions/), [Analytics](https://spanley.dev/docs/analytics/) & [Read API](https://spanley.dev/docs/api/)
+- [Local Development](https://spanley.dev/docs/development/)
 
 ## A note on privacy
 

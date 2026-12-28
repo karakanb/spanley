@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from a trusted checkout. Public GitHub releases only.
+# Installs a Spanley release from GitHub after verifying its Cosign signature.
 set -eu
 version=
 dest="${HOME}/.local/bin"

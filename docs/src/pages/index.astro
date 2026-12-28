@@ -43,7 +43,7 @@ const features = [
 
 const deploy = [
   { title: 'Docker Compose', body: 'Single host, up in a few minutes. Put Caddy or Nginx in front for TLS.', href: docs('quickstart/'), cmd: 'docker compose up -d' },
-  { title: 'Kubernetes', body: 'Helm chart with separate server and worker pods, external Postgres and S3.', href: docs('kubernetes/'), cmd: 'helm upgrade --install spanley ./charts/spanley' },
+  { title: 'Kubernetes', body: 'Helm chart with separate server and worker pods, external Postgres and S3.', href: docs('kubernetes/'), cmd: 'helm upgrade --install spanley' },
   { title: 'Workstations', body: 'Signed client binaries, verified with Cosign. Roll out by hand or through MDM.', href: docs('clients/'), cmd: 'spanley install-service' },
 ];
 ---

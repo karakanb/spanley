@@ -13,9 +13,17 @@ If you outgrow that, move raw payloads to S3 or R2 and the database to a managed
 
 ## One machine with Docker Compose
 
-Keep `docker-compose.yml` bound to loopback (`BIND_ADDRESS=127.0.0.1`, `PORT=8000`, both defaults) so the app isn't exposed directly to the internet. Put your production config in a `0600` `.env` file:
+On the server, make a folder and download the Compose file:
 
 ```bash
+mkdir spanley && cd spanley
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+```
+
+Keep it bound to loopback (`BIND_ADDRESS=127.0.0.1`, `PORT=8000`, both defaults) so the app isn't exposed directly to the internet. Put your production config in a `0600` `.env` file:
+
+```bash
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
 APP_URL=https://spanley.example.com
 SESSION_SECURE_COOKIE=true
 SPANLEY_MULTI_TENANT=false
@@ -33,16 +41,10 @@ spanley.example.com {
 }
 ```
 
-Start the stack (either build locally or pull a tagged image from GHCR):
+Start the stack from the same folder:
 
 ```bash
-# Build from source
-docker compose build server
-docker compose up -d --no-build --wait
-
-# Or pull a published image
-export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
-docker compose pull server postgres
+docker compose pull
 docker compose up -d --no-build --wait
 ```
 
@@ -57,7 +59,7 @@ curl -fsS https://spanley.example.com/api/v1/health
 
 ## External PostgreSQL and S3 storage
 
-The bundled `docker-compose.yml` runs its own `postgres:16` container and ignores `DATABASE_URL`. To use a managed PostgreSQL 16 database (RDS, Cloud SQL, Neon, etc.), run the server binary directly or deploy with the [Helm chart](../kubernetes/) and set `DATABASE_URL` with `sslmode=verify-full`. If you have read replicas, configure `DB_READ_HOSTS` alongside `DB_STICKY=true`.
+The bundled `docker-compose.yml` runs its own `postgres:16` container and ignores `DATABASE_URL`. To use a managed PostgreSQL 16 database (RDS, Cloud SQL, Neon, etc.), deploy with the [Helm chart](../kubernetes/), or run the published image yourself with the [`migrate`, `server`, `worker` and `scheduler` commands](../operations/). Either way, set `DATABASE_URL` with `sslmode=verify-full`. If you have read replicas, configure `DB_READ_HOSTS` alongside `DB_STICKY=true`.
 
 To offload raw trace event payloads from Postgres to AWS S3, Cloudflare R2, or MinIO, set these variables on `server`, `worker`, and `scheduler`:
 
