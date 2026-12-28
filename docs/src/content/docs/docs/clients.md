@@ -1,9 +1,19 @@
 ---
-title: Workstation Clients
-description: Install, enroll, and run the Spanley CLI and background daemon on developer laptops.
+title: Install the client
+description: Install Spanley on a developer's machine, connect it to your server, and keep it running in the background.
 ---
 
-The `spanley` CLI finds local coding agent logs, tracks where it left off with per-file cursors, redacts obvious secrets on a best-effort basis, and batches new events to your Spanley server.
+Most developers need three commands, run from a checkout of the repository:
+
+```bash
+sh server/public/install.sh --version 0.0.7
+spanley login --server https://spanley.example.com
+spanley install-service
+```
+
+They install the client, connect the machine to your server, and keep it syncing in the background.
+
+The first sync uploads the agent history already on the machine. To see what that includes, run `spanley sources` before you start the service.
 
 ## Installing the CLI
 
@@ -17,10 +27,10 @@ make client-build
 Or install a signed release binary into `$HOME/.local/bin` using the installer script in the repo (requires Cosign 3 to verify the signature before installing):
 
 ```bash
-sh server/public/install.sh --version 0.1.0
+sh server/public/install.sh --version 0.0.7
 ```
 
-Note that release binaries aren't Apple-notarized or Windows Authenticode-signed yet — verification is handled via Cosign keyless signatures instead. See [Releases](../releases/) if you want to verify artifacts by hand.
+Note that release binaries aren't Apple-notarized or Windows Authenticode-signed yet. Verification uses Cosign keyless signatures instead. See [Releases](../releases/) if you want to verify artifacts by hand.
 
 ## Enrolling a machine
 
@@ -42,22 +52,11 @@ For CI boxes, cloud dev environments, or scripted installs, create an enrollment
 printf '%s\n' "$SPANLEY_ENROLL_TOKEN" | spanley enroll --server https://spanley.example.com --token-stdin
 ```
 
-You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata — it doesn't link the device to a user account. An admin can do that from **Devices** → **Assign to member**.
+You can pass `--name` and `--email` to tag the device. Note that `git_email` (from `--email` or `git config --global user.email`) is just display metadata. It doesn't link the device to a member; an admin [assigns the owner](../access/#device-owners).
 
-### macOS MDM rollout (Jamf Pro, Mosyle, Kandji, Fleet, Intune)
+### Many machines at once
 
-Because MDM tools run as `root` and don't set `com.apple.quarantine`, Spanley deploys cleanly without Apple notarization. Pick whichever flow fits your MDM:
-
-1. **All-in-one install & enroll script (recommended — works in Jamf Pro, Mosyle, Kandji, Fleet, and Intune)**
-   Run `deploy/mdm/macos-install-and-enroll.sh` as root. It detects `arm64`/`amd64`, downloads the matching release binary and `SHA256SUMS` from GitHub Releases over HTTPS, verifies the SHA-256 checksum, and installs it for the logged-in user at `~/.local/bin/spanley`, owned by that user, so the daemon can [update itself](#automatic-updates). It then enrolls the user via `--token-stdin` if they aren't enrolled yet and installs the user LaunchAgent.
-   - It's safe to run again: use it to upgrade or repair existing installs. Already-enrolled devices don't need the server URL or token. It also removes the root-owned `/usr/local/bin/spanley` left by older versions of the script.
-   - **Jamf Pro parameters**: `$4` = HTTPS server URL, `$5` = enrollment token, `$6` = optional release version (defaults to the latest release), `$7` = optional GitHub `owner/repo` (defaults to `karakanb/spanley`), `$8` = `false` to turn off automatic updates.
-   - **Mosyle / Kandji / Fleet / Intune**: set `SPANLEY_SERVER` and `SPANLEY_ENROLL_TOKEN` (plus optional `SPANLEY_VERSION`, `SPANLEY_REPO` and `SPANLEY_AUTO_UPDATE=false`) at the top of the script or in the MDM environment. Or push the `dev.spanley.agent` configuration profile (see below) and the script reads the server URL and token from it, so the script itself holds no secrets.
-   - If nobody is logged in, the script exits without changes. Schedule it to run at login so new users get set up.
-
-2. **Unsigned universal `.pkg` + Managed Preferences (Jamf Pro / Kandji / Fleet)**
-   Download `spanley-X.Y.Z-macos-universal.pkg` from GitHub Releases (covers both Apple Silicon and Intel Macs) and push a configuration profile based on `deploy/mdm/dev.spanley.agent.mobileconfig` with `ServerURL` and `EnrollToken`. The `.pkg`'s `postinstall` script reads `/Library/Managed Preferences/dev.spanley.agent.plist`, enrolls the active console user, and installs the LaunchAgent automatically.
-   - If you prefer enrolling in a separate policy step after deploying `/usr/local/bin/spanley`, `deploy/mdm/jamf-enroll.sh` is also available (`$4` = server URL, `$5` = enrollment token).
+To install and enroll Macs with Jamf Pro, Mosyle, Kandji, Fleet or Intune, see [Deploy with MDM](../mdm/).
 
 ## Running the background daemon
 
@@ -104,7 +103,7 @@ The daemon needs outbound HTTPS to `github.com`, `release-assets.githubuserconte
 
 ## Telemetry
 
-Official releases send an anonymous liveness ping to `events.getbruin.com` at most every 3 hours, containing only the operating system and a hashed machine ID. Turn it off with `spanley install-service --no-telemetry`. When you run `install-service` again, pass every flag you want to keep. See [Anonymous telemetry](/docs/security/#anonymous-telemetry).
+Official releases send an anonymous liveness ping to `events.getbruin.com` at most every 3 hours, containing only the operating system and a hashed machine ID. Turn it off with `spanley install-service --no-telemetry`. When you run `install-service` again, pass every flag you want to keep. See [Anonymous telemetry](../security/#anonymous-telemetry).
 
 ## Where Spanley looks for logs
 
@@ -139,7 +138,7 @@ A few guardrails built into the client and server:
 - **Per-line cap**: JSONL collectors skip lines larger than 64 MiB.
 - **Rate limits**: The server defaults to 180 ingest requests/min per device (`SPANLEY_INGEST_RATE_PER_MIN`) and 1,800/min per org (`SPANLEY_ORG_INGEST_RATE_PER_MIN`), returning `429` with `Retry-After` when hit.
 - **Remote actions**: Devices with `command:exec` only run five allowlisted actions (`diagnostics`, `sync_now`, `list_sources`, `pause`, `resume`) under a 5-minute delivery lease.
-- **Session identity**: Sessions are keyed by `(org, device, agent, external_session_id)`. Re-enrolling a laptop gives it a new device ID, which can split an in-progress session across two device records.
+- **Session identity**: Sessions are keyed by `(org, device, agent, external_session_id)`. Re-enrolling a laptop gives it a new device ID, so an in-progress session can end up split across two device records.
 
 ## Troubleshooting
 

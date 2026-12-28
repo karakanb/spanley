@@ -1,0 +1,79 @@
+---
+title: Production deployment
+description: Run Spanley on one machine with Docker Compose and HTTPS, then move the database and storage out as you grow.
+---
+
+import Diagram from '../../../components/Diagram.astro';
+
+For most teams, one virtual machine is enough. Docker Compose runs Spanley and PostgreSQL, and Caddy handles HTTPS in front of them.
+
+<Diagram name="singleHost" />
+
+If you outgrow that, move raw payloads to S3 or R2 and the database to a managed PostgreSQL, or switch to the [Helm chart](../kubernetes/).
+
+## One machine with Docker Compose
+
+Keep `docker-compose.yml` bound to loopback (`BIND_ADDRESS=127.0.0.1`, `PORT=8000`, both defaults) so the app isn't exposed directly to the internet. Put your production config in a `0600` `.env` file:
+
+```bash
+APP_URL=https://spanley.example.com
+SESSION_SECURE_COOKIE=true
+SPANLEY_MULTI_TENANT=false
+POSTGRES_PASSWORD=REPLACE_WITH_OPENSSL_HEX_24
+APP_KEY=base64:REPLACE_WITH_OPENSSL_BASE64_32
+# Optional: require a setup token on /register when exposing a fresh instance publicly
+# SPANLEY_BOOTSTRAP_TOKEN=REPLACE_WITH_OPENSSL_HEX_32
+```
+
+Point Caddy at `127.0.0.1:8000` for automatic TLS:
+
+```text
+spanley.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+Start the stack (either build locally or pull a tagged image from GHCR):
+
+```bash
+# Build from source
+docker compose build server
+docker compose up -d --no-build --wait
+
+# Or pull a published image
+export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.7
+docker compose pull server postgres
+docker compose up -d --no-build --wait
+```
+
+Open `https://spanley.example.com` to create the first workspace and owner account. Signup closes automatically afterward. *(If you set `SPANLEY_BOOTSTRAP_TOKEN`, you can remove it from `.env` and recreate the containers once setup is complete.)*
+
+Verify TLS and health from outside:
+
+```bash
+curl -fsS https://spanley.example.com/up
+curl -fsS https://spanley.example.com/api/v1/health
+```
+
+## External PostgreSQL and S3 storage
+
+The bundled `docker-compose.yml` runs its own `postgres:16` container and ignores `DATABASE_URL`. To use a managed PostgreSQL 16 database (RDS, Cloud SQL, Neon, etc.), run the server binary directly or deploy with the [Helm chart](../kubernetes/) and set `DATABASE_URL` with `sslmode=verify-full`. If you have read replicas, configure `DB_READ_HOSTS` alongside `DB_STICKY=true`.
+
+To offload raw trace event payloads from Postgres to AWS S3, Cloudflare R2, or MinIO, set these variables on `server`, `worker`, and `scheduler`:
+
+```bash
+AWS_BUCKET=example-spanley-traces
+AWS_DEFAULT_REGION=us-east-1
+AWS_ACCESS_KEY_ID=REPLACE_WITH_KEY_ID
+AWS_SECRET_ACCESS_KEY=REPLACE_WITH_SECRET
+AWS_ENDPOINT=https://account-id.r2.cloudflarestorage.com
+AWS_USE_PATH_STYLE_ENDPOINT=true
+```
+
+For standard AWS S3, leave `AWS_ENDPOINT` unset and `AWS_USE_PATH_STYLE_ENDPOINT=false`. Once configured, switch the organization's storage driver to S3 in **Settings** and trigger the migration action to move existing payloads over. Old Postgres payloads stay readable the entire time.
+
+## Next steps
+
+- Add people and connect Google Workspace in [People and access](../access/).
+- Set up backups in [Operations](../operations/).
+- Connect machines with the [rollout guide](../rollout/).

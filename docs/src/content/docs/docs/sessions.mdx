@@ -1,0 +1,38 @@
+---
+title: Sessions
+description: Find a session, read what the agent did, and share or export it.
+---
+
+**Sessions** lists every agent run your workspace has collected, most recent first.
+
+![The sessions list, with filters for agent, project, contributor and model](../../../assets/screenshots/sessions.png)
+
+## Find a session
+
+Search matches a session's title, project, branch, repository, model, file path and ID. It doesn't look inside conversations, so search for where the work happened, not for something that was said.
+
+Combine search with filters for agent, project, team, contributor, model, device and date. The filters are part of the page address, so you can bookmark a view or send it to a colleague.
+
+A few that are often useful:
+
+- **Reviewing a pull request:** search for its branch name.
+- **Explaining a spike:** start in [Analytics](../analytics/), filter to the day or model, then select **View sessions**.
+- **Finding work without an owner:** set **Contributor** to **Unlinked**.
+
+## Read a session
+
+![A session's conversation, with its tool calls, tokens, cost and details](../../../assets/screenshots/session.png)
+
+- **Conversation** is the readable version: prompts, replies and tool calls in order. Expand a tool call to see its input and result.
+- **Timeline** shows when each tool ran and for how long, which makes slow steps easy to spot.
+- **Raw events** is exactly what the agent logged. Use it when the conversation view leaves something out.
+
+The side panel shows tokens, estimated cost, model, branch and directory. Cost is an estimate from public list prices. It won't match your invoice if you have a subscription or negotiated rates.
+
+A session that is still running keeps growing. New activity usually arrives within half a minute.
+
+## Export and delete
+
+**Export** downloads one session as Markdown, JSON or JSONL. From the list, you can export everything that matches your filters as CSV or JSON.
+
+Admins can delete a session. This can't be undone, and it removes the session's raw data from storage as well. Sessions also expire on their own after the [retention period](../operations/#retention-and-storage-cleanup) set in **Settings**.

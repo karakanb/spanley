@@ -49,7 +49,7 @@ Open `http://localhost:8000` to create the first workspace and owner account. On
 
 ## Try the CLI safely
 
-Build the client binary (requires Go 1.24+) and see what Spanley finds on your machine before uploading anything:
+Build the client binary (requires Go 1.27+) and see what Spanley finds on your machine before uploading anything:
 
 ```bash
 make client-build
@@ -61,19 +61,19 @@ make client-build
 
 ## Deploying for a team
 
-- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.1.0`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Enterprise Deployment](docs/src/content/docs/docs/enterprise.md).
+- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.7`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](docs/src/content/docs/docs/enterprise.mdx).
 - **Kubernetes**: Use the Helm chart in [charts/spanley](charts/spanley/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](docs/src/content/docs/docs/kubernetes.md).
-- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.1.0` (requires Cosign 3), or roll out via MDM. See [Workstation Clients](docs/src/content/docs/docs/clients.md).
+- **Workstation rollout**: Install signed client binaries with `sh server/public/install.sh --version 0.0.7` (requires Cosign 3), or roll out via MDM. See [Install the client](docs/src/content/docs/docs/clients.md).
 
 ## Documentation
 
-Full docs live in [docs/src/content/docs/docs/](docs/src/content/docs/docs/index.md) (published at `https://spanley.dev/docs/`):
+Full docs live in [docs/src/content/docs/docs/](docs/src/content/docs/docs/index.mdx) (published at `https://spanley.dev/docs/`):
 
-- [Overview](docs/src/content/docs/docs/index.md) & [Quickstart](docs/src/content/docs/docs/quickstart.md)
-- [Workstation Clients](docs/src/content/docs/docs/clients.md)
-- [Enterprise Deployment](docs/src/content/docs/docs/enterprise.md)
+- [Overview](docs/src/content/docs/docs/index.mdx) & [Quickstart](docs/src/content/docs/docs/quickstart.md)
+- [Install the client](docs/src/content/docs/docs/clients.md)
+- [Production deployment](docs/src/content/docs/docs/enterprise.mdx)
 - [Kubernetes](docs/src/content/docs/docs/kubernetes.md) & [Operations](docs/src/content/docs/docs/operations.md)
-- [Security & Privacy](docs/src/content/docs/docs/security.md)
+- [Security & Privacy](docs/src/content/docs/docs/security.mdx)
 - [Releases & Verification](docs/src/content/docs/docs/releases.md)
 - [Local Development](docs/src/content/docs/docs/development.md)
 

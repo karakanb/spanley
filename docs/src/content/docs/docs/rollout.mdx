@@ -1,0 +1,60 @@
+---
+title: Roll out to a team
+description: The path from an empty server to a team that uses Spanley every week, and who does what along the way.
+---
+
+import Diagram from '../../../components/Diagram.astro';
+
+<Diagram name="rollout" />
+
+Start with two or three volunteers, get through all five steps, then connect everyone else.
+
+## 1. Deploy the server
+
+You need one place to run Spanley and an HTTPS address your team's machines can reach. It doesn't have to be on the public internet: a private network or VPN works too.
+
+- **One machine** with Docker Compose suits most teams. See [Production deployment](../enterprise/).
+- **Kubernetes** is a good fit if you already run it. See [Kubernetes](../kubernetes/).
+
+Set up [backups](../operations/#backups-and-restores-especially-with-s3) before real sessions arrive.
+
+## 2. Set up the workspace
+
+The first person to open the new server creates the workspace and becomes its owner. Sign-up then closes. In **Settings**, decide two things early:
+
+- **Retention:** how long sessions are kept.
+- **Allowed agents:** which agents Spanley may collect from.
+
+Then add people in **Team**. Invite those who need the web app, and use **Add without login** for those who only need to appear in reports. See [People and access](../access/).
+
+:::caution[Tell people first]
+Everyone in the workspace can read every session, including prompts and command output. Say what is collected and who can see it before you connect anyone's machine. Admins can pause a device in **Devices** at any time.
+:::
+
+## 3. Connect machines
+
+<Diagram name="connect" />
+
+- **Developers do it themselves:** they install the client and run `spanley login`. Best for small teams. See [Install the client](../clients/).
+- **IT does it for everyone:** your device management tool installs Spanley with an enrollment token. Nobody has to do anything. See [Deploy with MDM](../mdm/).
+
+Use one way per machine. Running `spanley login` on a machine that IT already enrolled creates a second device record.
+
+The first sync uploads the agent history already on the machine, so expect older sessions to appear.
+
+## 4. Assign owners and teams
+
+Machines enrolled by IT arrive without an owner. In **Devices**, open the menu next to each one and choose **Assign to member**. Keep **Include past sessions** on so earlier work is credited too.
+
+Then create teams in **Team** and add their members. Analytics can break usage down by team from that point, including for past sessions.
+
+## 5. Put it to use
+
+Some habits that make Spanley worth running:
+
+- **Weekly:** look at [Analytics](../analytics/) for changes in spend, and open the costliest sessions to see why.
+- **In code review:** open the session behind a pull request when the reasoning isn't clear.
+- **When someone gets a great result:** share the session link, so others can reuse the approach.
+- **Monthly:** check **Devices** for machines that went quiet or have no owner.
+
+When someone leaves, follow [Offboarding](../access/#offboarding).

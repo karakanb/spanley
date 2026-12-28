@@ -1,9 +1,13 @@
 ---
-title: Security and Privacy
-description: Trust boundaries, trace privacy, workspace visibility, device scopes, secret handling, and vulnerability reporting.
+title: Security and privacy
+description: What Spanley collects, who can read it, what leaves your infrastructure, and how access is controlled.
 ---
 
-Before rolling Spanley out to your team, it's worth being clear about what it collects, who can see it, and where the trust boundaries are.
+import Diagram from '../../../components/Diagram.astro';
+
+The short version: sessions can contain anything an agent saw, they go only to your server, and everyone in the workspace can read them.
+
+<Diagram name="trust" />
 
 ## What's inside a trace
 
@@ -13,7 +17,7 @@ Spanley runs best-effort secret redaction (`redact_secrets`), but regex-based ma
 
 ## Workspace visibility and tenancy
 
-- **Within a workspace**, every member can view all traces. Teams are organizational filters — they do **not** restrict trace visibility between teammates.
+- **Within a workspace**, every member can view all traces. Teams are organizational filters. They do **not** restrict trace visibility between teammates.
 - **Across organizations** (single-org or multi-tenant mode), Spanley enforces org-level data scoping at the application layer, while all orgs share the same server process, database, and operator trust boundary.
 - **Registration** is open only when the database has zero organizations and locks itself permanently once the first owner registers. There are no default credentials and no production seeding. For public-internet installs, you can optionally set `SPANLEY_BOOTSTRAP_TOKEN` to require a setup token on `/register`.
 
@@ -21,9 +25,9 @@ Spanley runs best-effort secret redaction (`redact_secrets`), but regex-based ma
 
 Device tokens are stored on the server as cryptographic hashes (`token_hash`) and carry explicit scopes checked on every request:
 
-- `ingest:write` — Upload trace batches
-- `config:read` — Heartbeat polling and remote config
-- `command:exec` — Poll for and report results of remote actions
+- `ingest:write`: Upload trace batches
+- `config:read`: Heartbeat polling and remote config
+- `command:exec`: Poll for and report results of remote actions
 
 A few important behaviors:
 
@@ -56,7 +60,7 @@ To turn telemetry off:
 
 ## Managing secrets
 
-Generate random secrets with `openssl` and keep them in a secret manager or Kubernetes Secret — never commit `.env` files, `APP_KEY`, DB passwords, OAuth secrets, mail keys, or S3 credentials:
+Generate random secrets with `openssl` and keep them in a secret manager or Kubernetes Secret. Never commit `.env` files, `APP_KEY`, DB passwords, OAuth secrets, mail keys, or S3 credentials:
 
 ```bash
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"

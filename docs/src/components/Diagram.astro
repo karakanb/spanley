@@ -1,0 +1,147 @@
+---
+import { diagrams, type Edge, type Layout, type Node } from '../diagrams';
+import claudeCode from '../assets/agents/claude-code.svg';
+import codex from '../assets/agents/codex.svg';
+import antigravity from '../assets/agents/antigravity.svg';
+import opencode from '../assets/agents/opencode.svg';
+
+interface Props { name: keyof typeof diagrams }
+const { name } = Astro.props;
+const { label, caption, wide, narrow } = diagrams[name];
+const logos = { claudeCode, codex, antigravity, opencode };
+
+type Point = { x: number; y: number; side: string };
+
+/** "node.side" or "node.side:fraction", where the fraction runs along that side. */
+function anchor(layout: Layout, ref: string): Point {
+  const [, id, side, at] = ref.match(/^(\w+)\.([lrtb])(?::([\d.]+))?$/)!;
+  const n = layout.nodes.find((node) => node.id === id);
+  if (!n) throw new Error(`Diagram ${name}: no node called ${id}`);
+  const f = at ? Number(at) : 0.5;
+  if (side === 'l') return { x: n.x, y: n.y + n.h * f, side };
+  if (side === 'r') return { x: n.x + n.w, y: n.y + n.h * f, side };
+  return { x: n.x + n.w * f, y: side === 't' ? n.y : n.y + n.h, side };
+}
+
+/** The corners of a right-angled line between two sides. */
+function route(layout: Layout, edge: Edge): { x: number; y: number }[] {
+  const a = anchor(layout, edge.from);
+  const b = anchor(layout, edge.to);
+  const ha = 'lr'.includes(a.side);
+  const hb = 'lr'.includes(b.side);
+  if (ha && hb) {
+    if (a.y === b.y) return [a, b];
+    const x = edge.via ?? (a.x + b.x) / 2;
+    return [a, { x, y: a.y }, { x, y: b.y }, b];
+  }
+  if (!ha && !hb) {
+    if (a.x === b.x) return [a, b];
+    const y = edge.via ?? (a.y + b.y) / 2;
+    return [a, { x: a.x, y }, { x: b.x, y }, b];
+  }
+  return [a, ha ? { x: b.x, y: a.y } : { x: a.x, y: b.y }, b];
+}
+
+function path(points: { x: number; y: number }[]): string {
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, c, n] = [points[i - 1], points[i], points[i + 1]];
+    const before = Math.hypot(c.x - p.x, c.y - p.y);
+    const after = Math.hypot(n.x - c.x, n.y - c.y);
+    const r = Math.min(8, before / 2, after / 2);
+    if (!before || !after) continue;
+    d += `L${c.x - ((c.x - p.x) / before) * r},${c.y - ((c.y - p.y) / before) * r}`;
+    d += `Q${c.x},${c.y} ${c.x + ((n.x - c.x) / after) * r},${c.y + ((n.y - c.y) / after) * r}`;
+  }
+  const end = points[points.length - 1];
+  return `${d}L${end.x},${end.y}`;
+}
+
+/** Where a label goes when the edge doesn't say: the middle of its longest stretch. */
+function middle(points: { x: number; y: number }[]) {
+  let best = { x: 0, y: 0, length: -1 };
+  for (let i = 1; i < points.length; i++) {
+    const [p, q] = [points[i - 1], points[i]];
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    if (length > best.length) best = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, length };
+  }
+  return best;
+}
+
+const lines = (n: Node) => (n.sub === undefined ? [] : [n.sub].flat());
+/** The first baseline that centers a node's title, details and logos. */
+const top = (n: Node) => n.y + n.h / 2 - (lines(n).length * 16 + (n.logos ? 22 : 0)) / 2 + 4.5;
+---
+<figure class="diagram not-content">
+  {([['wide', wide], ['narrow', narrow]] as const).map(([size, layout]) => (
+    <svg class={size} viewBox={`0 0 ${layout.w} ${layout.h}`} role="img" aria-label={label}>
+      <defs>
+        <marker id={`${name}-${size}-arrow`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M1,1L7,4L1,7" fill="none" class="head" />
+        </marker>
+      </defs>
+      {layout.groups?.map((g) => (
+        <g>
+          <rect x={g.x + 0.5} y={g.y + 0.5} width={g.w - 1} height={g.h - 1} rx="10" class="group" />
+          <text x={g.x + 14} y={g.y + 20} class="group-label">{g.label}</text>
+        </g>
+      ))}
+      {layout.edges.map((e) => {
+        const points = route(layout, e);
+        const at = e.at ? { x: e.at[0], y: e.at[1] } : middle(points);
+        const w = (e.label?.length ?? 0) * 5.9 + 10;
+        return (
+          <g>
+            <path d={path(points)} class:list={['edge', { dashed: e.dashed }]} marker-end={`url(#${name}-${size}-arrow)`} />
+            {e.label && (
+              <g>
+                <rect x={at.x - w / 2} y={at.y - 9} width={w} height="18" class="label-bg" />
+                <text x={at.x} y={at.y + 4} text-anchor="middle" class="edge-label">{e.label}</text>
+              </g>
+            )}
+          </g>
+        );
+      })}
+      {layout.nodes.map((n) => (
+        <g>
+          <rect x={n.x + 0.5} y={n.y + 0.5} width={n.w - 1} height={n.h - 1} rx="8" class:list={['node', n.kind]} />
+          <text x={n.x + n.w / 2} y={top(n)} text-anchor="middle" class="title">{n.title}</text>
+          {lines(n).map((line, i) => (
+            <text x={n.x + n.w / 2} y={top(n) + 17 + i * 15} text-anchor="middle" class="sub">{line}</text>
+          ))}
+          {n.logos?.map((logo, i) => (
+            <image class={logo} href={logos[logo].src} x={n.x + n.w / 2 - (n.logos!.length * 22 - 6) / 2 + i * 22} y={top(n) + 9} width="16" height="16" />
+          ))}
+        </g>
+      ))}
+    </svg>
+  ))}
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .diagram { margin: 1.75rem 0; padding: 1.25rem; border: 1px solid var(--sl-color-hairline); border-radius: 0.625rem; background: var(--surface); }
+  svg { display: block; width: 100%; height: auto; font-family: var(--__sl-font); }
+  svg.narrow { display: none; max-width: 24rem; margin-inline: auto; }
+  figcaption { margin-top: 1rem; padding-top: 0.875rem; border-top: 1px solid var(--sl-color-hairline); font-size: 0.8438rem; line-height: 1.55; color: var(--sl-color-gray-3); text-wrap: pretty; }
+
+  .node { fill: var(--sl-color-bg); stroke: var(--sl-color-gray-5); }
+  .node.strong { stroke: var(--mark); }
+  .node.dashed { stroke-dasharray: 4 3; }
+  .title { font-size: 13px; font-weight: 600; fill: var(--sl-color-white); }
+  .sub { font-size: 11.5px; fill: var(--sl-color-gray-3); }
+  :global([data-theme='light']) .opencode { filter: invert(1); }
+  .group { fill: none; stroke: var(--sl-color-gray-5); stroke-dasharray: 2 4; }
+  .group-label { font-size: 11.5px; font-weight: 500; fill: var(--sl-color-gray-3); }
+  .edge { fill: none; stroke: var(--sl-color-gray-4); stroke-width: 1.25; }
+  .edge.dashed { stroke-dasharray: 4 3; }
+  .head { stroke: var(--sl-color-gray-3); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .label-bg { fill: var(--surface); }
+  .edge-label { font-size: 11px; fill: var(--sl-color-gray-2); }
+
+  @media (max-width: 40rem) {
+    .diagram { padding: 1rem 0.75rem; }
+    svg.wide { display: none; }
+    svg.narrow { display: block; }
+  }
+</style>

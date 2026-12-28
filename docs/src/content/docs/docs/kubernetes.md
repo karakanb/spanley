@@ -1,5 +1,5 @@
 ---
-title: Kubernetes Deployment
+title: Kubernetes
 description: Deploy Spanley on Kubernetes with the Helm chart, external PostgreSQL over TLS, Ingress, and S3 storage.
 ---
 
@@ -45,7 +45,7 @@ Create `values-prod.yaml`. The chart requires `appUrl` to be HTTPS and requires 
 ```yaml
 image:
   repository: ghcr.io/karakanb/spanley
-  tag: v0.1.0
+  tag: v0.0.7
   pullPolicy: IfNotPresent
 
 appUrl: https://spanley.example.com

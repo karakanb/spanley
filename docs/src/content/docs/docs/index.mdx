@@ -1,0 +1,37 @@
+---
+title: What is Spanley?
+description: Spanley collects the sessions your team runs with coding agents and keeps them on a server you own, so you can read what happened and see what it cost.
+---
+
+import Diagram from '../../../components/Diagram.astro';
+import Cards from '../../../components/Cards.astro';
+
+Coding agents now write a lot of your team's code, but the record of how they did it stays on each laptop. Claude Code, Codex, Antigravity, OpenCode and Claude Cowork each keep their own log files, in their own format, in a hidden folder. When someone asks why a change was made, what an agent ran, or why last month's bill doubled, nobody can look it up.
+
+Spanley brings those logs together. A small background program, the **daemon**, runs on each developer's machine and copies new activity to a **server** that you host. Developers keep using their agents exactly as before.
+
+<Diagram name="overview" />
+
+## What you can do with it
+
+**Read back any session.** Open a session to see the prompts, the replies, every tool call and its result. Reviewers get the reasoning behind a pull request, and teammates can learn from a prompt that worked.
+
+![A Claude Code session in Spanley, with the prompt, the agent's replies and its tool calls](../../../assets/screenshots/session.png)
+
+**See where the money goes.** Every session has token counts and an estimated cost. [Analytics](./analytics/) breaks them down by team, member, model, project and more, and shows what changed since the previous period.
+
+**Know what is connected.** The Devices page lists each machine, its owner, its version and when it last checked in. Admins can pause or revoke a device from there.
+
+## What it isn't
+
+- **Not a hosted service.** You run the server and the database. Sessions go nowhere else.
+- **Not a proxy.** Spanley reads the logs agents already write. It never sits between an agent and its model, so agents behave the same with or without it.
+- **Not private between teammates.** Everyone in a workspace can read every session in it. Tell people before you connect their machines, and read [Security and privacy](./security/) first.
+
+## Where to start
+
+<Cards items={[
+  { title: 'Understand it', body: 'Follow one session from a laptop to the dashboard.', href: './how-it-works/' },
+  { title: 'Try it', body: 'Run Spanley on your machine and sync a sample session.', href: './quickstart/' },
+  { title: 'Roll it out', body: 'Take a team from an empty server to daily use.', href: './rollout/' },
+]} />

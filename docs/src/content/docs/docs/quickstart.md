@@ -1,15 +1,15 @@
 ---
 title: Quickstart
-description: Run Spanley locally with Docker Compose and test end-to-end ingestion with a synthetic Codex session.
+description: Run Spanley on your own machine and sync a sample session, in about ten minutes and without touching your real agent history.
 ---
 
-This walkthrough gets a local Spanley stack running with Docker Compose and syncs a throwaway synthetic trace so you can verify everything works without touching your real coding agent history.
+By the end you'll have a local server, a connected device and one session open in the web app. The session is a made-up Codex conversation in a temporary folder, so nothing from your real history is uploaded.
 
 ## What you need
 
 - Docker Compose v2
 - `openssl`
-- Go 1.24+ (for building the client CLI)
+- Go 1.27+ (for building the client CLI)
 - A local checkout of `github.com/karakanb/spanley`
 
 ## 1. Start the server stack
@@ -33,7 +33,7 @@ Compose starts `postgres` (PostgreSQL 16), runs a one-shot `migrate` container, 
 If you'd rather pull a published container image instead of building locally:
 
 ```bash
-export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.1.0
+export SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.7
 docker compose pull server postgres
 docker compose up -d --no-build --wait
 ```
@@ -107,6 +107,6 @@ docker compose down -v
 
 ## Next steps
 
-- Set up the background daemon on your actual machine in [Workstation Clients](../clients/).
-- Put Spanley behind HTTPS for your team in [Enterprise Deployment](../enterprise/).
-- Read the [Security & Privacy](../security/) page before rolling it out broadly.
+- See [how it works](../how-it-works/) behind the scenes.
+- Connect your real agent history in [Install the client](../clients/).
+- Plan a [rollout to your team](../rollout/).

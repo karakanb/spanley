@@ -1,0 +1,54 @@
+---
+title: How it works
+description: What happens to a session between the moment an agent writes it and the moment you open it.
+---
+
+import Diagram from '../../../components/Diagram.astro';
+
+Spanley has two parts. The **daemon** runs on each developer's machine and reads agent logs. The **server** runs on your infrastructure, stores sessions and serves the web app.
+
+## From laptop to server
+
+Agents append to their log files as they work. Every 15 seconds by default, the daemon looks for lines it hasn't sent yet.
+
+<Diagram name="trace" />
+
+1. **Read.** The daemon remembers its position in every file, so it only reads what is new.
+2. **Mask.** Text that looks like a known kind of secret, such as an API key or a private key, is replaced before anything leaves the machine. This catches common formats, [not everything](../security/#whats-inside-a-trace).
+3. **Send.** Events go to the server over HTTPS in small batches.
+4. **Store.** The server checks the device's token, skips events it already has, and saves the rest with their token counts and estimated cost.
+5. **Confirm.** Only then does the daemon move its saved position forward.
+
+Because of that last step, closing a laptop mid-sync or losing the network is harmless. The daemon sends the same events again next time, and the server ignores the ones it already stored.
+
+## What the server keeps
+
+<Diagram name="pieces" />
+
+| | What it is | Good to know |
+| --- | --- | --- |
+| **Member** | A person in your workspace | Members can exist [without a login](../access/#members-without-a-login), so their sessions still get a name. |
+| **Team** | A group of members | Teams are for filtering and reporting. They don't limit who can read what. |
+| **Device** | One connected machine | It has its own token, which an admin can revoke. |
+| **Session** | One run of an agent | It belongs to the device that sent it and is credited to that device's owner. |
+| **Event** | One step in a session | A prompt, a reply, a tool call or a tool's result. |
+
+A session shows as **Unlinked** when its device has no owner. [Assign the device](../access/#device-owners) to fix that, including for past sessions.
+
+## Inside the server
+
+The server is one program that runs in three roles, plus a PostgreSQL database.
+
+<Diagram name="server" />
+
+- **Server** answers daemons and browsers.
+- **Scheduler** adds upkeep jobs to a queue: storage every minute, model prices every hour.
+- **Worker** runs those jobs. It moves large payloads to S3 or R2 if you use them, deletes sessions past your retention period, and refreshes prices.
+
+If the worker or scheduler stops, syncing still works, but old sessions stay and prices go stale. [Operations](../operations/) covers how to run and monitor them.
+
+## How devices stay in step
+
+Every 30 seconds the daemon also checks in with the server. That is how a device shows as online, and how it learns about changes made in the web app: which agents to collect, how often to sync, and whether it is paused. Admins can send it a few [fixed commands](../security/#device-identity-and-scopes), such as "sync now". It can't be told to run anything else.
+
+About every six hours the daemon looks for a new release and [updates itself](../clients/#automatic-updates) after checking the signature.

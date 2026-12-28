@@ -4,7 +4,7 @@ Spanley is licensed under Apache-2.0 and accepts pull requests against `main`.
 
 ## Prerequisites
 
-- Go 1.27 for `server/` and Go 1.24 or newer for `client/`
+- Go 1.27 or newer for `server/` and `client/`
 - Node 24 for the web UI and `docs/`
 - PostgreSQL 16 with an isolated local development role that has `createdb`
 - Docker Compose v2 and Helm for container and chart checks
@@ -48,3 +48,16 @@ make smoke
 - Never commit `.env` files, default credentials, or production database seeding.
 - Treat agent traces as sensitive data that may hold prompts, source code, tool output, or credentials, and preserve strict HTTPS enforcement and redirect rejection in `client/`.
 - Report security issues privately once GitHub private vulnerability reporting is enabled on the repository.
+
+## Release setup for maintainers
+
+Before the first public stable release:
+
+1. Protect `main` and `v*` tag rules so only maintainers can push or delete release tags (Cosign keyless signatures bind directly to `.github/workflows/release.yml@refs/tags/vX.Y.Z`).
+2. Add a `release` GitHub environment with required reviewers so stable tags wait for manual approval before signing.
+3. Clean up any old private workflow runs, rehearsal releases, or test container images you don't want public.
+4. Deploy the `docs/` site to Cloudflare Pages (build command `npm run build`, output directory `dist`) on `https://spanley.dev`.
+5. Check GHCR package visibility separately — making a repo public doesn't automatically make its container packages public.
+6. Enable GitHub private vulnerability reporting under the repository's Security tab.
+
+If a release workflow fails mid-run, delete the incomplete draft release, fix the issue on `main`, and cut a new tag.

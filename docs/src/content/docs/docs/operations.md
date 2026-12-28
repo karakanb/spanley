@@ -5,10 +5,10 @@ description: Background workers, safe PostgreSQL + S3 backups and restores, rete
 
 Spanley runs four container roles against PostgreSQL 16 (plus optional S3-compatible object storage):
 
-- **`migrate`** — One-shot schema migration runner.
-- **`server`** — Serves the web UI and device API on port `8000`, exposes `/up` and `/api/v1/health`, and includes `/app/spanley-server healthcheck`.
-- **`scheduler`** — Runs `/app/spanley-server schedule:work` to enqueue two non-overlapping jobs: `TraceStorage` every minute (payload offloading, session expiration, orphan cleanup) and `SyncModelPricing` every hour (refreshes pricing cache in `/app/storage`).
-- **`worker`** — Runs `/app/spanley-server queue:work` to execute those jobs.
+- **`migrate`**: One-shot schema migration runner.
+- **`server`**: Serves the web UI and device API on port `8000`, exposes `/up` and `/api/v1/health`, and includes `/app/spanley-server healthcheck`.
+- **`scheduler`**: Runs `/app/spanley-server schedule:work` to enqueue two non-overlapping jobs: `TraceStorage` every minute (payload offloading, session expiration, orphan cleanup) and `SyncModelPricing` every hour (refreshes pricing cache in `/app/storage`).
+- **`worker`**: Runs `/app/spanley-server queue:work` to execute those jobs.
 
 Keep both `worker` and `scheduler` running — without them, S3 offloading, retention cleanup, and pricing refreshes won't run.
 
@@ -50,8 +50,8 @@ If an S3 upload fails mid-batch, Spanley keeps the inline `raw_payload` in Postg
 
 Two rate limits protect the ingest API:
 
-- `SPANLEY_INGEST_RATE_PER_MIN` — per device (default `180`)
-- `SPANLEY_ORG_INGEST_RATE_PER_MIN` — per organization (default `1800`)
+- `SPANLEY_INGEST_RATE_PER_MIN`: per device (default `180`)
+- `SPANLEY_ORG_INGEST_RATE_PER_MIN`: per organization (default `1800`)
 
 Hitting either returns HTTP `429` with `Retry-After` and `X-RateLimit-Limit` headers. Each server process also caps concurrent large-batch uploads at 2, returning `429` with `{"error":"busy"}` and `Retry-After: 5` when saturated.
 
@@ -69,6 +69,6 @@ Run with `LOG_CHANNEL=stderr` and `LOG_LEVEL=info` when debugging.
 
 - **HTTP `423 Locked` on ingest** — The device is paused, or the org's `AllowedAgents` policy leaves no enabled agents for it.
 - **HTTP `403 Forbidden` on ingest/heartbeat** — Revoked device token, missing token scope, blocked agent (`agent_not_enabled`), or the linked user was removed from the org.
-- **HTTP `429 Too Many Requests`** — Device/org rate limit or concurrent large-upload cap reached.
+- **HTTP `429 Too Many Requests`**: Device/org rate limit or concurrent large-upload cap reached.
 - **Stale pricing data across Kubernetes pods** — `server`, `worker`, and `scheduler` aren't sharing `/app/storage` because `storageClaim` is empty (`emptyDir`). Mount a shared `ReadWriteMany` PVC (see [Kubernetes](../kubernetes/)).
 - **Growing `trace_object_cleanup` table** — S3 deletes are failing or `worker` is missing S3 credentials. Check `AWS_BUCKET`, region, endpoint, and IAM permissions.

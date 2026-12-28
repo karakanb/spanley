@@ -1,0 +1,20 @@
+---
+interface Props { items: { title: string; body: string; href: string }[] }
+const { items } = Astro.props;
+---
+<div class="cards not-content">
+  {items.map((item) => (
+    <a class="card" href={item.href}>
+      <span class="title">{item.title}</span>
+      <span class="body">{item.body}</span>
+    </a>
+  ))}
+</div>
+
+<style>
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem; margin-block: 1.5rem; }
+  .card { display: grid; align-content: start; gap: 0.375rem; padding: 1rem 1.125rem; border: 1px solid var(--sl-color-hairline); border-radius: 0.625rem; background: var(--surface); text-decoration: none; transition: border-color 0.15s; }
+  .card:hover { border-color: var(--sl-color-gray-4); }
+  .title { font-size: 0.9375rem; font-weight: 600; color: var(--sl-color-white); }
+  .body { font-size: 0.875rem; line-height: 1.55; color: var(--sl-color-gray-3); }
+</style>

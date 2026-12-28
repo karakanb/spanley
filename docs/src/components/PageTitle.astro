@@ -1,0 +1,10 @@
+---
+const { title, description } = Astro.locals.starlightRoute.entry.data;
+---
+<h1 id="_top">{title}</h1>
+{description && <p>{description}</p>}
+
+<style>
+  h1 { margin: 0; font-size: var(--sl-text-h1); font-weight: 600; line-height: 1.2; letter-spacing: -0.03em; color: var(--sl-color-white); text-wrap: balance; }
+  p { margin: 0.75rem 0 0; font-size: 1.0625rem; line-height: 1.6; color: var(--sl-color-gray-3); text-wrap: pretty; }
+</style>

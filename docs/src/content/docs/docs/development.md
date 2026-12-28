@@ -1,11 +1,11 @@
 ---
-title: Local Development
+title: Local development
 description: Build and run Spanley natively, seed demo data, run tests, and build the docs site.
 ---
 
 ## Prerequisites
 
-- **Go 1.24+** for `client/` and **Go 1.27** for `server/`
+- **Go 1.27+** for `client/` and **Go 1.27** for `server/`
 - **Node 24** for `server/` and `docs/`
 - **PostgreSQL 16** with a local dev role that has `CREATEDB` permission (used by tests)
 - **Docker Compose v2** and `openssl` (for container smoke tests)
