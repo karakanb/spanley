@@ -84,7 +84,7 @@ Always take a PostgreSQL 16 backup before upgrading and verify it restores clean
 With Docker Compose, change the version in `SPANLEY_IMAGE` in your `.env`, download that release's Compose file again (this replaces any edits you made to it), and restart. `migrate` runs before the server starts:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.9/docker-compose.yml
 docker compose pull
 docker compose up -d --no-build --wait
 ```

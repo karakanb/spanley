@@ -6,7 +6,7 @@ description: Install Spanley on a developer's machine, connect it to your server
 Most developers need three commands. The first one uses [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/) to check the download, so install that first (`brew install cosign` on macOS):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 spanley login --server https://spanley.example.com
 spanley install-service
 ```
@@ -20,7 +20,7 @@ The first sync uploads the agent history already on the machine. To see what tha
 On macOS and Linux, the [installer script](https://github.com/karakanb/spanley/blob/main/server/public/install.sh) downloads a release from GitHub, verifies its signature with Cosign 3, and puts it in `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 ```
 
 Add `--dir /usr/local/bin` to install somewhere else. If your shell can't find `spanley` afterwards, add the folder to your `PATH`:
@@ -29,7 +29,7 @@ Add `--dir /usr/local/bin` to install somewhere else. If your shell can't find `
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-On Windows, download `spanley-0.0.8-windows-amd64.exe` from [GitHub Releases](https://github.com/karakanb/spanley/releases) and rename it to `spanley.exe`.
+On Windows, download `spanley-0.0.9-windows-amd64.exe` from [GitHub Releases](https://github.com/karakanb/spanley/releases) and rename it to `spanley.exe`.
 
 To build it yourself, see [Local development](../development/).
 

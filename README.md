@@ -32,9 +32,9 @@ You'll need Docker Compose v2 and `openssl`, but not the source code. Download t
 
 ```bash
 mkdir spanley && cd spanley
-curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.9/docker-compose.yml
 (umask 077 && cat > .env <<EOF
-SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.9
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_KEY=base64:$(openssl rand -base64 32)
 EOF
@@ -58,7 +58,7 @@ Open `http://localhost:8000` to create the first workspace and owner account. On
 Install the client on macOS or Linux (needs [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/) to check its signature) and see what Spanley finds on your machine before uploading anything:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 export PATH="$HOME/.local/bin:$PATH"
 spanley sources
 spanley sync --dry-run
@@ -68,7 +68,7 @@ spanley sync --dry-run
 
 ## Deploying for a team
 
-- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](https://spanley.dev/docs/enterprise/).
+- **Single host**: Pull a published container image (`SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.9`), put Caddy or Nginx in front for TLS, and set `APP_URL` to your HTTPS origin with `SESSION_SECURE_COOKIE=true`. See [Production deployment](https://spanley.dev/docs/enterprise/).
 - **Kubernetes**: Use the Helm chart in [charts/spanley](charts/spanley/README.md) with an external PostgreSQL 16 database and optional S3/R2 storage. See [Kubernetes Deployment](https://spanley.dev/docs/kubernetes/).
 - **Workstation rollout**: Install signed client binaries with the installer script above, or roll out via MDM. See [Install the client](https://spanley.dev/docs/clients/).
 

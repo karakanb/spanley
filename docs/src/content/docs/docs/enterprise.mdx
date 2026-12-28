@@ -17,13 +17,13 @@ On the server, make a folder and download the Compose file:
 
 ```bash
 mkdir spanley && cd spanley
-curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.9/docker-compose.yml
 ```
 
 Keep it bound to loopback (`BIND_ADDRESS=127.0.0.1`, `PORT=8000`, both defaults) so the app isn't exposed directly to the internet. Put your production config in a `0600` `.env` file:
 
 ```bash
-SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.9
 APP_URL=https://spanley.example.com
 SESSION_SECURE_COOKIE=true
 SPANLEY_MULTI_TENANT=false
@@ -40,6 +40,8 @@ spanley.example.com {
     reverse_proxy 127.0.0.1:8000
 }
 ```
+
+Caddy tells Spanley who the visitor is and that they used HTTPS. Other proxies must do the same by sending `X-Forwarded-For` and `X-Forwarded-Proto`. When `APP_URL` is `https://`, Spanley believes whichever proxy calls it, so don't expose its port to anyone else. To name your proxies instead, set `SPANLEY_TRUSTED_PROXIES` to their addresses or networks, separated by commas.
 
 Start the stack from the same folder:
 

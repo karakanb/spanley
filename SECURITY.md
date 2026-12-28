@@ -33,7 +33,7 @@ The Spanley CLI enforces HTTPS for all non-loopback server URLs and rejects HTTP
 The installer script checks each client binary's Cosign signature before installing it, and stops if the check fails. It needs Cosign 3:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 ```
 
 The signature covers the binary, not the script itself, which you trust GitHub to serve over HTTPS. If your policy doesn't allow piping a download into a shell, download [`install.sh`](server/public/install.sh), read it, and run it as a file. You can also [verify a release by hand](https://spanley.dev/docs/releases/).

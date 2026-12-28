@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -23,7 +25,11 @@ import (
 )
 
 func Options() laravel.Options {
+	var proxies []string
 	return laravel.Options{
+		Configure: func(cfg *config.Config, env *config.Env) {
+			proxies = trustedProxies(cfg.App.URL, env.String("SPANLEY_TRUSTED_PROXIES", ""))
+		},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -31,6 +37,8 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.TrustedProxies = proxies
+			m.TrustedHeaders = []string{"X-Forwarded-For", "X-Forwarded-Proto"}
 			m.Web.Append(auth.Session[models.User]{})
 			m.Tokens = true
 			m.TokenPrefix = "spanley_pat_"
@@ -55,6 +63,25 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// trustedProxies says whose word to take for a visitor's address and whether they used HTTPS. The server never
+// terminates TLS itself, so with an https APP_URL a proxy is always in front of it. Without this, redirects point at
+// http:// and browsers refuse to follow them from an https page, which breaks signing in and every form.
+func trustedProxies(appURL, list string) []string {
+	if strings.TrimSpace(list) != "" {
+		var proxies []string
+		for proxy := range strings.SplitSeq(list, ",") {
+			if proxy = strings.TrimSpace(proxy); proxy != "" {
+				proxies = append(proxies, proxy)
+			}
+		}
+		return proxies
+	}
+	if strings.HasPrefix(strings.ToLower(appURL), "https://") {
+		return []string{"*"}
+	}
+	return nil
 }
 
 func share(r *web.Request) (inertia.Props, error) {

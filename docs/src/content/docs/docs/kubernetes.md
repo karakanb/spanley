@@ -45,7 +45,7 @@ Create `values-prod.yaml`. The chart requires `appUrl` to be HTTPS and requires 
 ```yaml
 image:
   repository: ghcr.io/karakanb/spanley
-  tag: v0.0.8
+  tag: v0.0.9
   pullPolicy: IfNotPresent
 
 appUrl: https://spanley.example.com
@@ -81,7 +81,7 @@ With `migrate: true`, Helm runs a `pre-install` / `pre-upgrade` Job executing `/
 Helm installs the chart straight from the release:
 
 ```bash
-CHART=https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz
+CHART=https://github.com/karakanb/spanley/releases/download/v0.0.9/spanley-0.0.9.tgz
 helm upgrade --install spanley "$CHART" \
   --namespace spanley \
   -f values-prod.yaml \
@@ -109,7 +109,7 @@ Open `https://spanley.example.com` to create the first workspace and owner accou
 Take a fresh Postgres backup first (see [Operations](../operations/)), bump `image.tag` or `image.digest` in `values-prod.yaml`, and run this with the chart from the same release:
 
 ```bash
-CHART=https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz
+CHART=https://github.com/karakanb/spanley/releases/download/v0.0.9/spanley-0.0.9.tgz
 helm upgrade spanley "$CHART" \
   --namespace spanley \
   -f values-prod.yaml \

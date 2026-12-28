@@ -19,9 +19,9 @@ Make a folder, download the Compose file, and generate secrets for PostgreSQL an
 
 ```bash
 mkdir spanley && cd spanley
-curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.8/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/v0.0.9/docker-compose.yml
 (umask 077 && cat > .env <<EOF
-SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.8
+SPANLEY_IMAGE=ghcr.io/karakanb/spanley:v0.0.9
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_KEY=base64:$(openssl rand -base64 32)
 EOF
@@ -53,7 +53,7 @@ Once that first workspace exists, public registration closes automatically. *(On
 ## 3. Install the CLI
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 export PATH="$HOME/.local/bin:$PATH"
 spanley version
 ```

@@ -24,7 +24,7 @@ Reference `spanley-env` in your Helm values (as documented in [Kubernetes Deploy
 Install the chart from a release. Each release publishes it as `spanley-X.Y.Z.tgz`.
 
 ```bash
-helm upgrade --install spanley https://github.com/karakanb/spanley/releases/download/v0.0.8/spanley-0.0.8.tgz \
+helm upgrade --install spanley https://github.com/karakanb/spanley/releases/download/v0.0.9/spanley-0.0.9.tgz \
   --set appUrl=https://spanley.example.com \
   --set existingSecret=spanley-env \
   --set ingress.enabled=true \

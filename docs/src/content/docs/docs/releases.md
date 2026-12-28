@@ -3,14 +3,14 @@ title: Releases and verification
 description: Install and verify Cosign-signed client binaries, Helm charts, and container images.
 ---
 
-Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64`, `windows-amd64.exe`), an unsigned universal macOS `.pkg` (`spanley-X.Y.Z-macos-universal.pkg`), the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest version and use it in place of `0.0.8` below.
+Release builds publish signed client binaries (`darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64`, `windows-amd64.exe`), an unsigned universal macOS `.pkg` (`spanley-X.Y.Z-macos-universal.pkg`), the Helm chart `.tgz`, `SHA256SUMS`, and multi-architecture container images (`linux/amd64`, `linux/arm64`) from `main`. Check the [GitHub Releases](https://github.com/karakanb/spanley/releases) page for the latest version and use it in place of `0.0.9` below.
 
 ## Installing a verified client binary
 
 The [installer script](https://github.com/karakanb/spanley/blob/main/server/public/install.sh) requires Cosign 3. It downloads the binary and its `.sigstore.json` bundle from GitHub Releases, verifies the keyless signature, and installs `spanley` to `$HOME/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.9
 ```
 
 Add `--dir /usr/local/bin` to install somewhere else. To read the script before running it:
@@ -18,7 +18,7 @@ Add `--dir /usr/local/bin` to install somewhere else. To read the script before 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh
 less install.sh
-sh install.sh --version 0.0.8
+sh install.sh --version 0.0.9
 ```
 
 ## Verifying release artifacts manually
@@ -28,7 +28,7 @@ Stable `vX.Y.Z` releases are signed by `.github/workflows/release.yml` using Cos
 Download a client binary and its signature, then verify it:
 
 ```bash
-VERSION=0.0.8
+VERSION=0.0.9
 ASSET="spanley-${VERSION}-linux-amd64"
 REPO="https://github.com/karakanb/spanley"
 
@@ -75,10 +75,10 @@ cosign verify-blob \
 Resolve the manifest digest for `ghcr.io/karakanb/spanley:vX.Y.Z` and verify it with Cosign 3:
 
 ```bash
-DIGEST=$(docker buildx imagetools inspect ghcr.io/karakanb/spanley:v0.0.8 --format '{{json .Manifest.Digest}}' | tr -d '"')
+DIGEST=$(docker buildx imagetools inspect ghcr.io/karakanb/spanley:v0.0.9 --format '{{json .Manifest.Digest}}' | tr -d '"')
 
 cosign verify \
-  --certificate-identity "https://github.com/karakanb/spanley/.github/workflows/release.yml@refs/tags/v0.0.8" \
+  --certificate-identity "https://github.com/karakanb/spanley/.github/workflows/release.yml@refs/tags/v0.0.9" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
   "ghcr.io/karakanb/spanley@${DIGEST}"
 ```
