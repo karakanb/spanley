@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { unified } from '@astrojs/markdown-remark';
+import { gtagInit, gtagSrc } from './src/gtag.mjs';
 
 export default defineConfig({
   site: process.env.DOCS_SITE || 'https://spanley.dev',
@@ -14,6 +15,8 @@ export default defineConfig({
     head: [
       {tag: 'link', attrs: {rel: 'icon', href: '/favicon.ico', sizes: '32x32'}},
       {tag: 'link', attrs: {rel: 'apple-touch-icon', href: '/apple-touch-icon.png'}},
+      {tag: 'script', attrs: {async: true, src: gtagSrc}},
+      {tag: 'script', content: gtagInit},
     ],
     description: 'Self-hosted session history and spend tracking for coding agents.',
     social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/karakanb/spanley' }],

@@ -11,6 +11,7 @@ import opencodeLogo from '../assets/agents/opencode.svg';
 import claudeLogo from '../assets/agents/claude.svg';
 import ArchDiagram from '../components/ArchDiagram.astro';
 import mark from '../mark.svg';
+import { gtagInit, gtagSrc } from '../gtag.mjs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const docs = (p = '') => `${base}/docs/${p}`;
@@ -58,6 +59,8 @@ const deploy = [
     <link rel="icon" href={`${base}/favicon.ico`} sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
+    <script is:inline async src={gtagSrc}></script>
+    <script is:inline set:html={gtagInit}></script>
   </head>
   <body>
     <header class="nav">
