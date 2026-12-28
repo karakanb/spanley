@@ -47,7 +47,7 @@ make smoke
 - Keep changes focused and include tests for server, client, or chart behavior.
 - Never commit `.env` files, default credentials, or production database seeding.
 - Treat agent traces as sensitive data that may hold prompts, source code, tool output, or credentials, and preserve strict HTTPS enforcement and redirect rejection in `client/`.
-- Report security issues privately once GitHub private vulnerability reporting is enabled on the repository.
+- Report security issues [privately](https://github.com/karakanb/spanley/security/advisories/new), not in a public issue or pull request.
 
 ## Release setup for maintainers
 

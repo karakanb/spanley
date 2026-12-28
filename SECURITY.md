@@ -8,7 +8,7 @@ This policy covers the Spanley server (`server/`), the Go client CLI and daemon 
 
 Do not open a public GitHub issue for security vulnerabilities.
 
-Once the repository is public and GitHub private vulnerability reporting is enabled, submit reports through the repository Security tab. Private vulnerability reporting might not be enabled immediately when the repository goes public. If the feature is unavailable, contact the repository maintainer through a private channel and include reproduction steps, affected component versions, and potential impact.
+Report them privately through [GitHub's vulnerability form](https://github.com/karakanb/spanley/security/advisories/new). Only the maintainers can see your report. Include steps to reproduce, the affected versions, and what an attacker could do.
 
 ## Data Privacy and Access Boundaries
 
@@ -30,7 +30,13 @@ The Spanley CLI enforces HTTPS for all non-loopback server URLs and rejects HTTP
 
 ### Client Installation and Verification
 
-Verify client binaries before execution. After a public release is published, install from a trusted checkout with Cosign 3 installed using `sh server/public/install.sh --version 0.1.0` (example version). Never pipe `curl` output directly into `sh`.
+The installer script checks each client binary's Cosign signature before installing it, and stops if the check fails. It needs Cosign 3:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/karakanb/spanley/main/server/public/install.sh | sh -s -- --version 0.0.8
+```
+
+The signature covers the binary, not the script itself, which you trust GitHub to serve over HTTPS. If your policy doesn't allow piping a download into a shell, download [`install.sh`](server/public/install.sh), read it, and run it as a file. You can also [verify a release by hand](https://spanley.dev/docs/releases/).
 
 Release binaries are signed with Cosign 3 keyless bundles (`.sigstore.json`) for public `vX.Y.Z` tags. Client binaries do not include native Apple notarization or Windows Authenticode signatures. Prerelease rehearsal assets signed with `rehearsal.pub` are for testing only and must never be deployed to production.
 

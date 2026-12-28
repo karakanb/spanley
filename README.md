@@ -89,6 +89,19 @@ Read the docs at **[spanley.dev/docs](https://spanley.dev/docs/)**:
 
 Coding agent traces contain whatever was in the session — prompts, code snippets, file paths, command output, and sometimes secrets that happened to be printed in a terminal. Spanley includes best-effort secret redaction, but you should treat your Spanley database and S3 bucket with the same care as your source code. Within a workspace, all members can view all traces (teams are used for organization and filtering, not access isolation).
 
+## Telemetry
+
+Official releases send a few anonymous events to `events.getbruin.com`, so we can see how many installs are active and which features are used. **This is on by default.** Builds from source send nothing.
+
+- **The daemon** sends its operating system and a hashed machine ID, at most every 3 hours.
+- **The server** sends its operating system and a hashed server ID every hour, plus the names of actions such as `device.enrolled` when they happen.
+
+Events never include sessions, prompts, names, email addresses or hostnames. To turn them off, set `SPANLEY_TELEMETRY=false` on the server and run `spanley install-service --no-telemetry` on each machine. Both also honor `DO_NOT_TRACK=1`. See [exactly what is sent](https://spanley.dev/docs/security/#anonymous-telemetry).
+
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

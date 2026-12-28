@@ -46,6 +46,6 @@ Check liveness and readiness through `/up`, `/api/v1/health`, or `../bin/spanley
 
 Run the test suite from the repository root with `make test`.
 
-The script at `public/install.sh` verifies and installs published public GitHub releases of the CLI using Cosign 3 to `$HOME/.local/bin`. Run it from a trusted checkout and never pipe `curl` to `sh`.
+The script at `public/install.sh` verifies a published GitHub release of the CLI with Cosign 3 and installs it to `$HOME/.local/bin`. See [Install the client](https://spanley.dev/docs/clients/).
 
-See [../docs/src/content/docs/docs/operations.md](../docs/src/content/docs/docs/operations.md) and [../docs/src/content/docs/docs/development.md](../docs/src/content/docs/docs/development.md) for deployment and development details.
+See [Operations](https://spanley.dev/docs/operations/) and [Development](https://spanley.dev/docs/development/) for deployment and development details.
